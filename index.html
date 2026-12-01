@@ -627,6 +627,9 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
         <label style="font-size:11.5px;">Detracción art.22 (por empleado)
           <input class="cell" id="p931DetArt22" type="number" step="0.01" value="7003.68" style="width:100px;">
         </label>
+        <label style="font-size:11.5px;" title="Fondo de Asistencia Laboral: 2,5% MiPyME (con certificado vigente) o 1%. Desde el devengado diciembre 2026.">FAL
+          <input class="cell" id="p931Fal" type="number" step="0.1" min="0" max="5" value="2.5" style="width:60px;">%
+        </label>
         <label style="font-size:11.5px;">Base detracción art.23
           <input class="cell" id="p931BaseArt23" type="number" step="0.01" value="10000" style="width:90px;">
         </label>
@@ -888,6 +891,7 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
         <button class="btn ghost solo-edicion" id="btnLsdPerfiles" title="Lee el TXT de una liquidación bajado de ARCA">📥 Importar perfiles (TXT de ARCA)</button>
         <input type="file" id="fileLsdPerfiles" accept=".txt,text/plain" style="display:none">
         <button class="btn ghost" id="btnLsdConceptos">🧾 Conceptos nuevos</button>
+        <button class="btn ghost" id="btnLsdAuditar" title="Revisa que cada código que va al Libro de Sueldos ya exista en ARCA">🔍 Auditar códigos</button>
         <button class="btn primary" id="btnLsdTxt">⬇ Descargar TXT para ARCA</button>
       </div>
     </div>
@@ -1416,9 +1420,10 @@ const Motor = (() => {
     const modDe = emp => String(((perfiles||{})[String(emp.cuil||'').replace(/\D/g,'')]||{}).mod||'').replace(/^0+/,'');
     const detArt22 = Number(p931.detArt22)||0, baseArt23 = Number(p931.baseArt23)||0;
     const topeMax = Number(p931.topeMax)||0 || Infinity;
+    const falPct = (Number(p931.fal)||0) / 100;   // FAL: sobre la base de contribuciones SIPA; se detrae de las contribuciones S.S. (RIFL/710: sin detracción)
     const opts = {detArt22C: Math.round(detArt22*100), baseArtPasC: Math.round((Number(p931.baseArtPas)||0)*100), perfiles};
     const T = {empleados:0, aportantes:0, equivDet:0, solidario:0, rem1:0, rem4:0, rem8:0, rem9:0, aportesSS:0, aportesOS:0, contribSSbruta:0, anssalFSR:0, contribOS:0, art:0, scv:0, rem10:0,
-      remR:0, noRem:0, detTotal:0, jub:0, l19032:0, osTot:0, solMonto:0, anssalAp:0, contrib18:0};
+      remR:0, noRem:0, detTotal:0, jub:0, l19032:0, osTot:0, solMonto:0, anssalAp:0, contrib18:0, fal:0, falComp:0, falSinComp:0};
     const filas = [];
     calcs.forEach(c=>{
       const nov = c.nov, emp = c.emp;
@@ -1446,15 +1451,20 @@ const Motor = (() => {
         const alicP = modDe(emp)==='710' ? alicuota710 : alicuota;
         coSS = rem10*alicP + fsr; coOS = rem8*0.051;
         T.aportesSS += apSS; T.aportesOS += apOS; T.contribSSbruta += coSS; T.anssalFSR += fsr; T.contribOS += coOS; T.rem10 += rem10;
+        if(falPct > 0){
+          const fal = (b.remC/100) * falPct;
+          const comp = modDe(emp)==='710' ? 0 : Math.min(fal, rem10*alicP);
+          T.fal += fal; T.falComp += comp; T.falSinComp += fal - comp;
+        }
         T.detTotal += Math.min(b.remC, b.detraer)/100; T.jub += rem1*0.11; T.l19032 += rem1*0.03; T.osTot += osTotal; T.solMonto += b.apadicos/100; T.anssalAp += anssalAp; T.contrib18 += rem10*alicP;
       }
       filas.push({legajo:emp.legajo, nombre:emp.nombre, jornada:c.jornada, rem1, rem4, rem8, rem9, rem10, apSS, apOS, coSS, coOS, art, scv:pl.scvo,
         nota: b.contrib ? [c.jornada<1?'Jornada parcial':'', si?'Con SAC':''].filter(Boolean).join(' · ') : 'Sin aportes'});
     });
     const art23 = T.empleados<=25 ? Math.min(baseArt23, T.rem10)*alicuota : 0;
-    const contribSSaPagar = Math.max(0, T.contribSSbruta - art23);
-    const total = T.aportesSS + T.aportesOS + contribSSaPagar + T.contribOS + T.art + T.scv;
-    return {T, art23, contribSSaPagar, total, filas, alicuota, detArt22, baseArt23, pl};
+    const contribSSaPagar = Math.max(0, T.contribSSbruta - art23 - T.falComp);
+    const total = T.aportesSS + T.aportesOS + contribSSaPagar + T.contribOS + T.art + T.scv + T.fal;
+    return {T, art23, contribSSaPagar, total, filas, alicuota, detArt22, baseArt23, pl, falPct};
   }
 
   function boletas(calcs){
@@ -4389,7 +4399,8 @@ function render931View(){
       : `Steel tiene ${T.empleados} personas en nómina: no corresponde la detracción (solo hasta 25).`,
     fila('Total contribuciones S.S.', 'Del paso 3', fmt2(T.contribSSbruta)) +
     fila('Detracción art. 23 Ley 27.541', T.empleados<=25 ? `${fmt2(p.baseArt23)} × ${pc(a)}, una vez por empleador` : 'No aplica', '− '+fmt2(p.art23), 'menos') +
-    fila('351 · Contribuciones S.S. a pagar', 'Total − detracción art. 23', fmt2(p.contribSSaPagar), 'sub cod'));
+    (p.falPct ? fila('Detracción FAL', `el FAL (${(p.falPct*100).toLocaleString('es-AR')}%) se descuenta de las contribuciones${T.falSinComp>0.005?' · RIFL sin detracción':''}`, '− '+fmt2(T.falComp), 'menos') : '') +
+    fila('351 · Contribuciones S.S. a pagar', p.falPct ? 'Total − art. 23 − FAL' : 'Total − detracción art. 23', fmt2(p.contribSSaPagar), 'sub cod'));
 
   const paso5 = paso(5, 'Total del F.931', `Lo que se ingresa por ${per}.`,
     fila('301 · Aportes S.S.', 'Paso 2', fmt2(T.aportesSS), 'cod') +
@@ -4398,6 +4409,7 @@ function render931View(){
     fila('352 · Contribuciones O.S.', 'Paso 3', fmt2(T.contribOS), 'cod') +
     fila('312 · L.R.T.', 'Paso 3', fmt2(T.art), 'cod') +
     fila('028 · Seguro de vida', 'Paso 3', fmt2(T.scv), 'cod') +
+    (p.falPct ? fila('266-019-019 · FAL', `${(p.falPct*100).toLocaleString('es-AR')}% s/ base contribuciones SIPA · mismo VEP`, fmt2(T.fal), 'cod') : '') +
     fila('Total a ingresar', real931 ? `Real presentado: ${fmt2(real931)} · diferencia ${fmt2(p.total-real931)}` : '', fmt2(p.total), 'total'));
 
   document.getElementById('f931CalcContainer').innerHTML = `
@@ -4418,7 +4430,7 @@ function render931View(){
     ['352 · Contribuciones O.S.', T.contribOS, '#176043'],
     ['312 · L.R.T.', T.art, '#b8842a'],
     ['028 · Seguro de vida', T.scv, '#6b6a63']
-  ];
+  ].concat(p.falPct ? [['266 · FAL', T.fal, '#1c1c1c']] : []);
   const pct = v => p.total>0 ? v/p.total*100 : 0;
   const composicion = `<div class="comp931">
     <div class="tot">$ ${fmt2(p.total)}</div>
@@ -4439,6 +4451,7 @@ function render931View(){
       fr('a3 - Aportes S.S. a pagar', fmt2(T.aportesSS)) +
       fr('b1 - Total de contribuciones', fmt2(T.contribSSbruta)) +
       fr(`Detracción art. 23 Ley 27.541`, '− '+fmt2(p.art23)) +
+      (p.falPct ? fr('Detracción FAL', '− '+fmt2(T.falComp)) : '') +
       fr('Contribuciones S.S. a pagar', fmt2(p.contribSSaPagar), true))}
     ${sec('II - RÉGIMEN NACIONAL DE OBRAS SOCIALES',
       fr('a3 - Aportes O.S. a pagar', fmt2(T.aportesOS)) +
@@ -4453,6 +4466,7 @@ function render931View(){
       fr('352 - Contribuciones de Obra Social', fmt2(T.contribOS)) +
       fr('312 - L.R.T.', fmt2(T.art)) +
       fr('028 - Seguro Colectivo de Vida Obligatorio', fmt2(T.scv)) +
+      (p.falPct ? fr('266-019-019 - Fondo de Asistencia Laboral', fmt2(T.fal)) : '') +
       `<tr style="font-weight:700;border-top:2px solid var(--line);"><td style="padding:6px;">TOTAL ESTIMADO A INGRESAR</td><td style="padding:6px;text-align:right;">${fmt2(p.total)}</td></tr>`, 'var(--orange)')}
     <div style="font-size:10.5px;color:var(--text-dim);">Estimado a partir de los recibos cargados. No reemplaza el aplicativo Declaración en Línea de AFIP/ARCA — cotejar antes de presentar.</div>
   </div>`;
@@ -4470,7 +4484,7 @@ document.querySelectorAll('[data-sub931]').forEach(b=>{
   });
 });
 document.getElementById('btnPrint931').addEventListener('click', ()=>{ window.print(); });
-['p931Alicuota','p931DetArt22','p931BaseArt23','p931TopeMax','p931BaseArtPas'].forEach(id=>{
+['p931Alicuota','p931DetArt22','p931BaseArt23','p931TopeMax','p931BaseArtPas','p931Fal'].forEach(id=>{
   document.getElementById(id).addEventListener('input', render931View);
 });
 document.getElementById('p931MediaOS').addEventListener('change', render931View);
@@ -5298,13 +5312,13 @@ async function archivoGastos(cont){
 const PRELIQ_COLS = [
   ['basico','Básico'],['antig','Antigüedad'],['hs','Hs extra'],['plus','Plus feriado'],['pres','Presentismo'],['lic','Licencias'],['descLic','Desc. días lic.'],['susp','Suspensión'],['otrosRem','Otros rem.'],['rem','REMUNERATIVO'],
   ['sumas','Sumas (c/OS)'],['fallo','Fallo de caja'],['adic','Adic./otros'],['norem','NO REMUNERATIVO'],
-  ['jub','Jubilación'],['ley','Ley 19032'],['os','Obra social'],['sind','Sindicato'],['fae','FAECYS'],['aeo','3594 Aporte extraord. OSECAC'],['apMJ','4170 Aporte adic. OS ½ jornada'],['gan','4400 Ganancias'],['otrosDesc','Adelantos/otros'],['desc','DESCUENTOS'],['neto','NETO']
+  ['jub','Jubilación'],['ley','Ley 19032'],['os','Obra social'],['sind','Sindicato'],['fae','FAECYS'],['aeo','3594 Aporte extraord. OSECAC'],['apMJ','4170 Aporte adic. OS ½ jornada'],['gan','4400 Ganancias'],['alim','4090 Retención alimentos'],['otrosDesc','Adelantos/otros'],['desc','DESCUENTOS'],['neto','NETO']
 ];
 // Grupos de la planilla: el básico siempre se ve; el detalle de cada grupo se abre y se cierra
 const PRELIQ_GRUPOS = [
   {id:'rem',   label:'Remunerativo',    fijas:['basico'], detalle:['antig','hs','plus','pres','lic','descLic','susp','otrosRem'], total:'rem'},
   {id:'norem', label:'No remunerativo', fijas:[], detalle:['sumas','fallo','adic'], total:'norem'},
-  {id:'desc',  label:'Descuentos',      fijas:[], detalle:['jub','ley','os','sind','fae','aeo','apMJ','gan','otrosDesc'], total:'desc'}
+  {id:'desc',  label:'Descuentos',      fijas:[], detalle:['jub','ley','os','sind','fae','aeo','apMJ','gan','alim','otrosDesc'], total:'desc'}
 ];
 const PRELIQ_ABIERTOS = new Set(['norem']);   // no remunerativo arranca abierto (ahí se corrigen Sumas y Adic./otros)
 function diasAusencia(nov){
@@ -5338,7 +5352,7 @@ function preliqFila(per, emp, modo, cSac){
     const dn = diasAusencia(nov);
     const diasLic = dn.lic || cLic.reduce((t,c)=>t+(Number(c[3])||0),0), diasSusp = dn.susp || cSusp.reduce((t,c)=>t+(Number(c[3])||0),0);
     return {...base, cat:(categoriaCanon(emp.categoria)==='Gerente' ? 'Gerente' : categoriaCanon((nov&&nov.categoria)||emp.categoria||'')), basico, antig, hs, plus, pres, lic, descLic, susp, diasLic, diasSusp, otrosRem: real.rem-basico-antig-hs-plus-pres-lic-descLic-susp, rem: real.rem,
-      sumas, fallo: falloR, adic: real.norem-sumas-falloR, sac:0, sacNr:0, norem: real.norem, jub, ley, os, sind, fae, aeo, apMJ, gan, otrosDesc: real.desc-jub-ley-os-sind-fae-aeo-apMJ-gan, desc: real.desc, neto: real.neto!=null?real.neto:(real.rem+real.norem-real.desc)};
+      sumas, fallo: falloR, adic: real.norem-sumas-falloR, sac:0, sacNr:0, norem: real.norem, jub, ley, os, sind, fae, aeo, apMJ, gan, alim: g('4090'), otrosDesc: real.desc-jub-ley-os-sind-fae-aeo-apMJ-gan-g('4090'), desc: real.desc, neto: real.neto!=null?real.neto:(real.rem+real.norem-real.desc)};
   }
   const c = cSac || reciboDe(emp, per); if(!c) return null;
   const sumas = cSac ? 0 : c.noRemPermanenteTotal - c.noRemAportable;
@@ -5347,11 +5361,11 @@ function preliqFila(per, emp, modo, cSac){
     lic:c.pagoLicencias, descLic:-(c.descuentoDiasLicencia+c.descuentoSinGoce), susp:-c.descuentoSuspension, diasLic:dn.lic, diasSusp:dn.susp,
     otrosRem: c.ajusteRem, rem:c.remunerativoTotal,
     sumas, fallo:(c.noRemFalloBase||0)-(c.falloAplicado||0), falloExc:c.falloExcedente||0, adic:c.noRemunerativoTotal-sumas-((c.noRemFalloBase||0)-(c.falloAplicado||0))-(c.sacNoRem||0), sac:c.sacRem||0, sacNr:c.sacNoRem||0, norem:c.noRemunerativoTotal, jub:c.jubilacion, ley:c.ley19032, os:c.obraSocial, sind:c.sindicato, fae:c.faecys,
-    aeo:c.aporteExtraordOsecac, apMJ:c.aporteAdicionalMJ, gan:c.retencionGanancias||0, otrosDesc:c.totalOtrosDescuentos+c.retencionAlimentaria, desc:c.totalDescuentos, neto:c.sueldoNeto, mSumas:c.noRemSumasManual, mAdic:c.noRemAdicManual};
+    aeo:c.aporteExtraordOsecac, apMJ:c.aporteAdicionalMJ, gan:c.retencionGanancias||0, alim:c.retencionAlimentaria||0, otrosDesc:c.totalOtrosDescuentos, desc:c.totalDescuentos, neto:c.sueldoNeto, mSumas:c.noRemSumasManual, mAdic:c.noRemAdicManual};
   if(cSac){   // recibo de SAC: solo el SAC y sus descuentos
     ['basico','antig','hs','plus','pres','lic','descLic','susp','otrosRem','sumas','fallo','adic'].forEach(k=>{ fila[k] = 0; });
     Object.assign(fila, {basicoMes:0, diasLic:0, diasSusp:0, falloExc:0, mSumas:null, mAdic:null});
-    fila.otrosDesc = Dinero.redondear(fila.desc - ['jub','ley','os','sind','fae','aeo','apMJ','gan'].reduce((t,k)=>t+(Number(fila[k])||0),0));
+    fila.otrosDesc = Dinero.redondear(fila.desc - ['jub','ley','os','sind','fae','aeo','apMJ','gan','alim'].reduce((t,k)=>t+(Number(fila[k])||0),0));
   }
   return fila;
 }
@@ -5755,20 +5769,23 @@ function origenRecibo(c){
 }
 
 // ---------------- F.931 y boletas (motor puro) ----------------
+// FAL (Ley 27.802, RG 5907 y 5915/2026): desde el devengado diciembre 2026, vence con el F.931 de enero 2027
+const FAL_DESDE = '2026-12';
 function p931Actual(){
   const g = id => document.getElementById(id);
   return {alicuota:g('p931Alicuota').value, detArt22:g('p931DetArt22').value, baseArt23:g('p931BaseArt23').value, topeMax:g('p931TopeMax').value,
-          baseArtPas:g('p931BaseArtPas').value, incluirMediaOS:g('p931MediaOS').checked};
+          baseArtPas:g('p931BaseArtPas').value, incluirMediaOS:g('p931MediaOS').checked, fal:g('p931Fal').value};
 }
 let P931_CARGADO = null;
 function cargarP931(key){
   if(P931_CARGADO === key) return; P931_CARGADO = key;
   const v = (PARAMS.f931 || {})[key]; const g = id => document.getElementById(id);
-  const def = {alicuota:'18', detArt22:'7003.68', baseArt23:'10000', topeMax:'4691748.47', baseArtPas:'391200', incluirMediaOS:false};
+  const def = {alicuota:'18', detArt22:'7003.68', baseArt23:'10000', topeMax:'4691748.47', baseArtPas:'391200', incluirMediaOS:false, fal: key >= FAL_DESDE ? '2.5' : '0'};
   const x = conBaseArtPas(Object.assign({}, def, v||{}), key);
   g('p931BaseArtPas').readOnly = !!baseArtPasDe(key);
   g('p931Alicuota').value = x.alicuota; g('p931DetArt22').value = x.detArt22; g('p931BaseArt23').value = x.baseArt23;
   g('p931TopeMax').value = x.topeMax; g('p931BaseArtPas').value = x.baseArtPas; g('p931MediaOS').checked = !!x.incluirMediaOS;
+  g('p931Fal').value = key >= FAL_DESDE ? (x.fal!=null && x.fal!=='' ? x.fal : '2.5') : '0'; g('p931Fal').disabled = key < FAL_DESDE;
   const n = document.getElementById('p931Origen');
   if(n) n.textContent = v ? `Valores guardados para ${labelPeriodo(key)} por ${v.por||'—'}. Verificá cada uno en ARCA antes de usar la estimación.` : 'Valores por defecto heredados (no verificados para este período). Si los cambiás, quedan guardados para este mes.';
 }
@@ -5782,7 +5799,7 @@ function guardarP931(){
   }, 800);
 }
 function calcular931(){ const key = currentKey(); cargarP931(key); return Object.assign({key}, Motor.calcular931(calcsConSac(key), p931Actual(), paramsLab(key))); }
-function calcular931Planilla(){ const key = currentKey(); cargarP931(key); return Object.assign({key}, Motor.calcular931Planilla(calcsConSac(key), p931Actual(), paramsLab(key), (PARAMS.lsd||{}).perfiles||{})); }
+function calcular931Planilla(){ const key = currentKey(); cargarP931(key); return Object.assign({key}, Motor.calcular931Planilla(calcsConSac(key), Object.assign(p931Actual(), key < FAL_DESDE ? {fal:'0'} : {}), paramsLab(key), (PARAMS.lsd||{}).perfiles||{})); }
 function calcularBoletas(){ const key = currentKey(); return Object.assign({key}, Motor.boletas(calcsConSac(key))); }
 
 // ---------------- Parámetros: reglas, validación y excepciones ----------------
@@ -6045,7 +6062,7 @@ if(sb) sb.auth.onAuthStateChange((ev)=>{ if(ev === 'SIGNED_OUT' && loaded){ cola
 document.getElementById('btnRespaldoCompleto').addEventListener('click', exportarRespaldoCompleto);
 document.getElementById('btnVerificarRespaldo').addEventListener('click', ()=>document.getElementById('fileVerificar').click());
 document.getElementById('fileVerificar').addEventListener('change', e=>{ const f = e.target.files[0]; e.target.value = ''; if(f) verificarArchivoRespaldo(f); });
-['p931Alicuota','p931DetArt22','p931BaseArt23','p931TopeMax','p931BaseArtPas','p931MediaOS'].forEach(id=>document.getElementById(id).addEventListener('change', guardarP931));
+['p931Alicuota','p931DetArt22','p931BaseArt23','p931TopeMax','p931BaseArtPas','p931MediaOS','p931Fal'].forEach(id=>document.getElementById(id).addEventListener('change', guardarP931));
 
 initApp();
 
@@ -6053,7 +6070,8 @@ initApp();
 <script>
 // ===================== Libro de Sueldos Digital: pantalla =====================
 function lsdOpciones(key){
-  const f = conBaseArtPas(Object.assign({detArt22:'7003.68', topeMax:'4691748.47', baseArtPas:'391200'}, (PARAMS.f931||{})[key]||{}), key);
+  const f = conBaseArtPas(Object.assign({detArt22:'7003.68', topeMax:'4691748.47', baseArtPas:'391200', fal: key >= FAL_DESDE ? '2.5' : '0'}, (PARAMS.f931||{})[key]||{}), key);
+  if(key < FAL_DESDE) f.fal = '0';
   const nro = parseInt(document.getElementById('lsdNro').value)||1;
   const fecha = (document.getElementById('lsdFecha').value||'').replace(/-/g,'');
   return {periodo:key, nroLiq:nro, fechaPago:fecha, perfiles:(PARAMS.lsd||{}).perfiles||{}, detArt22:f.detArt22, topeMax:f.topeMax, baseArtPas:f.baseArtPas,
@@ -6088,7 +6106,7 @@ function renderLsdView(){
   let f931 = {total:0};
   try{ f931 = calcular931Planilla(); }catch(e){ console.warn('931', e); }
   const pl = f931.T ? `<div style="font-size:11.5px;color:var(--text-dim);margin:4px 0 10px;">
-    Desglose: 301 Aportes S.S. $${fmt2(f931.T.aportesSS)} · 302 Aportes O.S. $${fmt2(f931.T.aportesOS)} · 351 Contrib. S.S. $${fmt2(f931.contribSSaPagar)} · 352 Contrib. O.S. $${fmt2(f931.T.contribOS)} · 312 L.R.T. $${fmt2(f931.T.art)} · 028 Seguro de vida $${fmt2(f931.T.scv)}.
+    Desglose: 301 Aportes S.S. $${fmt2(f931.T.aportesSS)} · 302 Aportes O.S. $${fmt2(f931.T.aportesOS)} · 351 Contrib. S.S. $${fmt2(f931.contribSSaPagar)} · 352 Contrib. O.S. $${fmt2(f931.T.contribOS)} · 312 L.R.T. $${fmt2(f931.T.art)} · 028 Seguro de vida $${fmt2(f931.T.scv)}${f931.falPct ? ` · 266 FAL $${fmt2(f931.T.fal)}` : ''}.
     <a href="#" id="lsdIr931" style="color:var(--orange);font-weight:600;">Ver cálculo completo →</a></div>` : '';
   res.innerHTML = `
     <div class="card"><div class="lbl">Personas</div><div class="val">${r.personas.length}</div><div class="sub">Bruto $${fmt2(tot('bruta'))}</div></div>
@@ -6240,6 +6258,55 @@ function abrirGanancias(){
 
 // ===================== SAC: control y corrección =====================
 document.getElementById('btnPreliqSac').addEventListener('click', ()=>{ document.querySelector('[data-tab="sac"]').click(); });
+
+
+// ===================== Auditoría de códigos del Libro de Sueldos =====================
+// Compara los códigos que el liquidador manda a ARCA en el mes con los que ya usó el estudio (recibos enero–septiembre,
+// aceptados por ARCA) y con la lista de conceptos nuevos. Lo que no aparezca en ninguno hay que darlo de alta antes de subir el TXT.
+function auditarCodigos(key){
+  const secDe = cod => { const k = String(cod); return k.startsWith('28') ? 'norem' : (k.startsWith('2') ? 'rem' : 'desc'); };
+  const nomSec = {rem:'Remunerativo', norem:'No remunerativo', desc:'Descuento'};
+  const usados = {};
+  calcsConSac(key).forEach(c=>{
+    LSD.lineas(c).forEach(l=>{
+      const u = usados[l.cod] || (usados[l.cod] = {cod:l.cod, sec:l.sec, labels:new Set(), personas:new Set(), total:0, neg:0});
+      u.labels.add(l.label); u.personas.add(c.emp.legajo); u.total += l.cent/100; if(l.cent < 0 && l.sec !== 'desc') u.neg++;
+    });
+  });
+  const estudio = {};
+  Object.entries(RECIBOS_REALES).forEach(([k, r])=>{
+    const per = k.split('|')[0];
+    (r.conceptos||[]).forEach(c=>{ const cod = String(c[0]); const e = estudio[cod] || (estudio[cod] = {desc:new Set(), meses:new Set()}); if(c[1]) e.desc.add(String(c[1]).trim()); e.meses.add(per); });
+  });
+  const nuevos = {}; (LSD.CONCEPTOS_NUEVOS||[]).forEach(n=>{ nuevos[n.cod] = n; });
+  const filas = Object.values(usados).sort((a,b)=>a.cod.localeCompare(b.cod)).map(u=>{
+    const e = estudio[u.cod], n = nuevos[u.cod];
+    let estado, nivel;
+    if(e){ estado = 'Ya existe en ARCA (lo usó el estudio)'; nivel = 'ok'; }
+    else if(n){ estado = `Concepto nuevo: subirlo antes con “Conceptos nuevos” (ARCA ${n.arca})`; nivel = 'av'; }
+    else { estado = 'No aparece en los recibos del estudio: confirmá en ARCA que el código existe'; nivel = 'err'; }
+    const secOk = secDe(u.cod) === u.sec;
+    return {u, e, n, estado, nivel, secOk};
+  });
+  return {filas, mesesEstudio: new Set(Object.keys(RECIBOS_REALES).map(k=>k.split('|')[0])).size, nomSec, secDe};
+}
+document.getElementById('btnLsdAuditar').addEventListener('click', ()=>{
+  const key = currentKey(); const r = auditarCodigos(key);
+  const col = {ok:'var(--green)', av:'#8a4b00', err:'var(--red)'}, ico = {ok:'✓', av:'⚠', err:'✕'};
+  const nErr = r.filas.filter(f=>f.nivel==='err' || !f.secOk).length, nAv = r.filas.filter(f=>f.nivel==='av').length;
+  const cab = nErr ? `<div class="foot-note" style="border-color:var(--red);margin-bottom:10px;">✕ <b>${nErr}</b> código${nErr===1?'':'s'} para revisar antes de subir el TXT de ${esc(labelPeriodo(key))}.</div>`
+    : `<div class="foot-note" style="border-color:var(--green);margin-bottom:10px;">✓ Todos los códigos de ${esc(labelPeriodo(key))} ya existen en ARCA${nAv?` o están en la lista de conceptos nuevos (${nAv} para subir)`:''}.</div>`;
+  const filas = r.filas.map(f=>`<tr>
+      <td style="font-family:var(--mono);font-weight:700;">${esc(f.u.cod)}</td>
+      <td>${[...f.u.labels].map(esc).join('<br>')}</td>
+      <td>${r.nomSec[f.u.sec]}${f.secOk?'':`<br><span style="color:var(--red);font-size:11px;">✕ el código es de ${r.nomSec[r.secDe(f.u.cod)].toLowerCase()}</span>`}</td>
+      <td class="num">${f.u.personas.size}</td><td class="num">${fmt2(f.u.total)}</td>
+      <td style="font-size:11px;color:var(--text-dim);">${f.e ? [...f.e.desc].slice(0,2).map(esc).join(' · ') : '—'}</td>
+      <td style="color:${col[f.nivel]};font-size:11.5px;">${ico[f.nivel]} ${f.estado}</td></tr>`).join('');
+  abrirDialogo('Auditoría de códigos · ' + labelPeriodo(key), cab + `
+    <div class="table-scroll" style="max-height:60vh;"><table class="tbl-arch"><thead><tr><th>Código</th><th>Concepto en el liquidador</th><th>Tipo</th><th class="num">Personas</th><th class="num">Importe</th><th>Cómo lo llamaba el estudio</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table></div>
+    <p style="font-size:11px;color:var(--text-dim);margin-top:8px;">Se compara con los ${r.mesesEstudio} meses de recibos del estudio cargados (ya presentados en ARCA). Revisá también que la descripción del estudio coincida con el concepto: si un código se usa para otra cosa, ARCA lo va a tomar con la configuración de aportes de ese concepto.${esMesSac(key)?' Incluye el SAC.':''}</p>`);
+});
 
 // ===================== Vista SAC =====================
 function sacSemestreKey(){ const [y,m] = currentKey().split('-').map(Number); return y + '-' + (m<=6 ? '06' : '12'); }
