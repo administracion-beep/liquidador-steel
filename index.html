@@ -1290,7 +1290,9 @@ const Motor = (() => {
     } else r('rem','Sueldo','',c.basico); r('rem','Antigüedad','',c.antiguedad);
     if(c.hs50) r('rem','Horas extras 50%', c.hs50, c.hsExtra50Monto);
     if(c.hs100) r('rem','Horas extras 100%', c.hs100, c.hsExtra100Monto);
-    if(c.plusFeriadoTotal) r('rem','Plus feriado ('+c.totalFeriadosMes+' en el mes, '+c.feriadosTrabCant+' trab.)', c.totalFeriadosMes || 1, c.plusFeriadoTotal);   // cantidad = feriados del mes
+    // feriados en renglones separados: los no trabajados (plus básico/25 − básico/30) y los trabajados (recargo de un día)
+    if(c.plusFeriadoNoTrab) r('rem','Plus feriado no trabajado', c.feriadosNoTrabCant || 1, c.plusFeriadoNoTrab);
+    if(c.feriadoTrabRecargo) r('rem','Feriado trabajado', c.feriadosTrabCant || 1, c.feriadoTrabRecargo);
     r('rem','Presentismo'+(c.perdioPresentismo?' (perdido por suspensión)':''), '', c.presentismo);
     if(c.descuentoSuspension) r('rem','Descuento por suspensión', c.diasSusp+' d', -c.descuentoSuspension);
     (c.licPagas||[]).forEach(l=>r('rem', l.tipo, l.dias+' d', l.pago, '(base/'+(P.divisorLicencia||25)+')'));
@@ -2017,7 +2019,10 @@ const LSD = (() => {
     add('rem','2020',c.antiguedad,0,'Antigüedad');
     if(c.hs50) add('rem','2210',c.hsExtra50Monto,c.hs50,'Horas extras 50%');
     if(c.hs100) add('rem','2220',c.hsExtra100Monto,c.hs100,'Horas extras 100%');
-    add('rem','2461',c.plusFeriadoTotal,c.totalFeriadosMes||1,'Plus feriado');
+    if(c.plusFeriadoNoTrab!=null || c.feriadoTrabRecargo!=null){   // mismos importes redondeados que el recibo; ARCA los agrupa en un solo 2461
+      add('rem','2461',c.plusFeriadoNoTrab,c.feriadosNoTrabCant||0,'Plus feriado');
+      add('rem','2461',c.feriadoTrabRecargo,c.feriadosTrabCant||0,'Feriado trabajado');
+    } else add('rem','2461',c.plusFeriadoTotal,c.totalFeriadosMes||1,'Plus feriado');
     add('rem','2050',c.presentismo,0,'Presentismo');
     add('rem','2111',-c.descuentoSuspension,c.diasSusp,'Suspensión');
     (c.licPagas||[]).forEach(l=>add('rem','2410',l.pago,l.dias,l.tipo));
