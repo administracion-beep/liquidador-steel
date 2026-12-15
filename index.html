@@ -657,7 +657,7 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
   <div id="view-sac" style="display:none">
     <div class="section-head">
       <div><h2 id="sacTitulo">SAC (aguinaldo)</h2><p>Se liquida en junio y diciembre, en recibos aparte del sueldo, con el sueldo de ese mes incluido en la mejor remuneración. Se paga antes que el sueldo del mes (mes vencido).</p></div>
-      <div class="actions"><button class="btn primary" id="btnSacPdf">⬇ Recibos de SAC (PDF)</button></div>
+      <div class="actions"><button class="btn ghost" id="btnSacXlsx">⬇ Recibos de SAC (Excel)</button><button class="btn primary" id="btnSacPdf">⬇ Recibos de SAC (PDF)</button></div>
     </div>
     <div id="sacCont"></div>
   </div>
@@ -6328,7 +6328,7 @@ function renderSacView(){
   const cerrado = periodoCerrado(sk);
   const emps = empleadosDelPeriodo(sk);
   const filas = emps.map(e=>({e, s: reciboSacDe(e, sk)})).filter(x=>x.s);
-  const btnPdf = document.getElementById('btnSacPdf'); btnPdf.disabled = !filas.length;
+  const btnPdf = document.getElementById('btnSacPdf'); btnPdf.disabled = !filas.length; document.getElementById('btnSacXlsx').disabled = !filas.length;
   btnPdf.title = '';
   if(!filas.length){ cont.innerHTML = `<div class="foot-note">Todavía no hay datos de ${esc(labelPeriodo(sk))} para calcular el SAC.</div>`; return; }
   const ts = k => filas.reduce((t,x)=>t+(Number(x.s[k])||0),0);
@@ -6372,6 +6372,48 @@ document.getElementById('btnSacPdf').addEventListener('click', ()=>{
   const lista = calcsSac(sk).sort((a,b)=>a.emp.legajo-b.emp.legajo); if(!lista.length || !pdfDisponible()) return;
   const doc = nuevoPDF(); lista.forEach((c,i)=>{ if(i) doc.addPage(); dibujarReciboPDF(doc, c); });
   doc.save('Recibos-SAC-'+sk.replace('-','')+'.pdf'); showToast(lista.length+' recibos de SAC ✓');
+});
+
+// Excel del SAC: hoja "SAC" (detalle por persona + totales) y hoja "Por banco" (neto agrupado por banco)
+document.getElementById('btnSacXlsx').addEventListener('click', ()=>{
+  if(typeof XLSX==='undefined'){ showToast('No se pudo cargar el generador de Excel (revisá la conexión a internet)'); return; }
+  const sk = sacSemestreKey();
+  const lista = calcsSac(sk).sort((a,b)=>a.emp.legajo-b.emp.legajo);
+  if(!lista.length){ showToast('No hay SAC para exportar'); return; }
+  const r2 = v => Math.round((Number(v)||0)*100)/100;
+  const nm = p => p ? MESES[parseInt(String(p).slice(5,7))-1].charAt(0)+MESES[parseInt(String(p).slice(5,7))-1].slice(1).toLowerCase()+' '+String(p).slice(0,4) : '';
+  const COLS = [
+    ['Jubilación', c=>c.jubilacion], ['Ley 19032', c=>c.ley19032], ['Obra social', c=>c.obraSocial],
+    ['Aporte adic. OS ½ jornada', c=>c.aporteAdicionalMJ], ['Cuota sindical', c=>c.sindicato], ['FAECYS', c=>c.faecys],
+    ['Aporte extraord. OSECAC', c=>c.aporteExtraordOsecac], ['Ganancias', c=>c.retencionGanancias],
+    ['Retención alimentos', c=>c.retencionAlimentaria], ['Otros descuentos', c=>(c.adelantoSueldo||0)+(c.compraSteel||0)+(c.ajusteDesc||0)+(c.falloExcedente||0)]
+  ];
+  const heads = ['Legajo','Nombre','Categoría','Banco','Días','Mejor remuneración','Mes mejor rem.','SAC remunerativo','SAC no remunerativo','SAC bruto',
+    ...COLS.map(x=>x[0]), 'Total descuentos','NETO','Contribuciones empleador','Costo total'];
+  const filas = lista.map(c=>{ const si = c.sacInfo || {};
+    return [c.emp.legajo, Respaldo.celda(c.emp.nombre), Respaldo.celda(c.categoria||c.emp.categoria||''), Respaldo.celda(c.emp.banco||'Sin banco'),
+      si.dias||0, r2(si.mejorRem), nm(si.mesMejorRem), r2(c.sacRem), r2(c.sacNoRem), r2(c.sueldoBrutoTotal),
+      ...COLS.map(x=>r2(x[1](c))), r2(c.totalDescuentos), r2(c.sueldoNeto), r2(c.subtotalContribucionesEmpleador), r2(c.costoTotalEmpleador)]; });
+  const tot = heads.map((h,i)=> i===1 ? 'TOTAL ('+lista.length+')' : (i<7 && i!==5 ? '' : (i===5 ? '' : r2(filas.reduce((t,f)=>t+(Number(f[i])||0),0)))));
+  tot[0] = 'TOTAL';  tot[1] = lista.length+' personas';
+  const ws1 = XLSX.utils.aoa_to_sheet([heads, ...filas, tot]);
+  ws1['!cols'] = heads.map((h,i)=>({wch: i===1 ? 34 : (i===2||i===3 ? 18 : (i===0||i===4 ? 7 : 15))}));
+  // Por banco
+  const porBanco = {};
+  lista.forEach(c=>{ const b = String(c.emp.banco||'').trim() || 'Sin banco'; (porBanco[b] = porBanco[b] || []).push(c); });
+  const aoa2 = [['Banco','Legajo','Nombre','Neto SAC']]; let totalGral = 0;
+  Object.keys(porBanco).sort((a,b)=>a.localeCompare(b)).forEach(b=>{
+    const g = porBanco[b].sort((x,y)=>x.emp.nombre.localeCompare(y.emp.nombre)); let sub = 0;
+    g.forEach(c=>{ aoa2.push([Respaldo.celda(b), c.emp.legajo, Respaldo.celda(c.emp.nombre), r2(c.sueldoNeto)]); sub += Number(c.sueldoNeto)||0; });
+    aoa2.push(['Subtotal '+Respaldo.celda(b), '', g.length+(g.length===1?' persona':' personas'), r2(sub)]); aoa2.push([]);
+    totalGral += sub;
+  });
+  aoa2.push(['TOTAL GENERAL','', lista.length+' personas', r2(totalGral)]);
+  const ws2 = XLSX.utils.aoa_to_sheet(aoa2); ws2['!cols'] = [{wch:24},{wch:8},{wch:34},{wch:16}];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws1, 'SAC'); XLSX.utils.book_append_sheet(wb, ws2, 'Por banco');
+  const sem = (sk.slice(5)==='06' ? '1sem' : '2sem') + sk.slice(0,4);
+  const nombre = 'Recibos-SAC-' + sem + (periodoCerrado(sk) ? '' : '-precalculo') + '.xlsx';
+  XLSX.writeFile(wb, nombre); showToast('Excel del SAC descargado ✓' + (periodoCerrado(sk) ? '' : ' (precálculo)'));
 });
 </script>
 
