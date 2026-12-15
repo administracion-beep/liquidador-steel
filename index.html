@@ -2787,7 +2787,7 @@ const Ganancias = (() => {
   const cfg = () => PARAMS.ganancias || {};
   const desde = () => cfg().desde || '2026-11';
   // Cargas de familia informadas por Marita (11/2026). Lo que se cargue en el botón Ganancias manda sobre esto.
-  const CARGAS_INICIALES = {'9':{cony:true, hijos:1}, '25':{cony:true}};   // 9 Nuñez: cónyuge + 1 hijo · 25 Cutufos: cónyuge
+  const CARGAS_INICIALES = {'9':{cony:false, hijos:1, pctHijos:100}, '25':{cony:true}};   // 9 Nuñez: 1 hijo al 100%, sin cónyuge · 25 Cutufos: cónyuge
   const persona = leg => Object.assign({}, CARGAS_INICIALES[String(leg)] || {}, ((cfg().personas||{})[leg]) || {});
   const tieneTablas = p => !!(DED[p] && ESC[p]);
   function impuesto(p, x){ if(x <= 0) return 0; const e = ESC[p]; let f = e[0]; e.forEach(t=>{ if(x > t[0]) f = t; }); return f[1] + (x - f[0]) * f[2] / 100; }
@@ -6221,7 +6221,7 @@ function abrirGanancias(){
   const filas = emps.map(e=>{ const c = reciboDe(e, key); return {e, c, g: c ? c.gananciasInfo : null}; })
     .filter(x=>x.c && !(/pasant/i.test(x.e.regimen||'') || /pasant/i.test(x.e.categoria||'') || (x.c.nov && x.c.nov.aplicaAportes===false)))
     .sort((a,b)=>((b.g&&b.g.imponible)||0)-((a.g&&a.g.imponible)||0) || ((b.g&&b.g.neta)||0)-((a.g&&a.g.neta)||0));
-  const q = leg => Object.assign({}, ({'9':{cony:true, hijos:1}, '25':{cony:true}})[String(leg)] || {}, ((G.personas||{})[leg]) || {});
+  const q = leg => Object.assign({}, ({'9':{cony:false, hijos:1, pctHijos:100}, '25':{cony:true}})[String(leg)] || {}, ((G.personas||{})[leg]) || {});
   const activo = G.activo !== false, desdeG = G.desde || '2026-11';
   const aviso = !activo ? 'El cálculo está <b>desactivado</b>.' : (key < desdeG ? `La retención empieza en <b>${esc(labelPeriodo(desdeG))}</b>. Cambiá el mes arriba o el “desde”.` : (!Ganancias.tieneTablas(key) ? `<span style="color:var(--red)">Faltan las tablas de ARCA de ${esc(labelPeriodo(key))}.</span>` : ''));
   const tot = filas.reduce((t,x)=>t+((x.g&&x.g.retencion)||0),0);
