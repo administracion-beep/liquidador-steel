@@ -369,6 +369,34 @@ td.basico input{color:var(--orange);font-weight:600;min-width:120px;font-size:13
 .mod.encendida p,.mod.encendida .dato .dim{color:rgba(12,14,18,.75);}
 .mod.encendida .dato{border-top-color:rgba(12,14,18,.25);}
 .mod.encendida::before{transform:scaleY(0);}
+.g-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;}
+.g-split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px;align-items:start;}
+.g-split > div{display:flex;flex-direction:column;gap:12px;}
+@media (max-width:980px){.g-grid,.g-split{grid-template-columns:1fr;}}
+.g-panel{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:14px 16px;min-width:0;}
+.g-tit{font-weight:800;font-size:14px;margin-bottom:8px;display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;}
+.g-tit span{font-weight:400;font-size:11px;color:var(--text-dim);}
+.g-svg{width:100%;height:auto;display:block;}
+.g-t{font-size:10px;fill:var(--text-dim);font-family:var(--sans);} .g-n{fill:var(--text);font-size:10.5px;}
+.g-ley{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--text-dim);margin-top:4px;}
+.g-ley i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:middle;}
+.venc-bell{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:999px;width:34px;height:30px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text);}
+.venc-bell:hover{border-color:var(--orange);}
+.venc-bell.alerta{background:var(--orange);border-color:var(--orange);color:#fff;}
+.venc-bell.urgente{background:var(--red);border-color:var(--red);color:#fff;animation:vencLatido 2.4s ease-in-out infinite;}
+@keyframes vencLatido{0%,100%{box-shadow:0 0 0 0 rgba(200,16,46,.45);}50%{box-shadow:0 0 0 6px rgba(200,16,46,0);}}
+@media (prefers-reduced-motion:reduce){.venc-bell.urgente{animation:none;}}
+.venc-badge{position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;border-radius:9px;background:#000;color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+.venc-pop{position:fixed;top:64px;right:16px;width:min(460px,calc(100vw - 32px));max-height:75vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--orange);border-radius:3px;box-shadow:0 14px 40px rgba(0,0,0,.18);z-index:200;padding:14px 16px;}
+.venc-pop h4{font-size:15px;font-weight:800;margin-bottom:2px;}
+.venc-tot{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-dim);margin:6px 0 10px;} .venc-tot b{color:var(--text);font-size:14px;}
+.venc-it{display:grid;grid-template-columns:20px 1fr auto;gap:2px 8px;align-items:start;padding:7px 0;border-top:1px solid var(--line-soft);font-size:12.5px;}
+.venc-it.pagado{opacity:.5;} .venc-it.pagado .venc-q{text-decoration:line-through;}
+.venc-q{font-weight:600;} .venc-m{text-align:right;font-family:var(--mono);font-weight:600;white-space:nowrap;}
+.venc-f{grid-column:2 / 4;font-size:11px;display:flex;gap:8px;align-items:center;color:var(--text-dim);}
+.chip{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--panel2);color:var(--text-dim);}
+.chip.vencido{background:var(--red);color:#fff;} .chip.hoy{background:var(--orange);color:#fff;} .chip.pronto{background:rgba(242,96,12,.15);color:var(--orange-dim);} .chip.ok{background:rgba(42,150,96,.14);color:var(--green);}
+
 .paso-rombo{display:block;width:26px;height:26px;margin:4px 0 4px 4px;background:var(--orange);transform:rotate(45deg);}
 .mod.encendida .paso-rombo{background:#0c0e12;}
 /* Pie del inicio: el mismo bloque de acero de la pantalla de ingreso */
@@ -481,7 +509,7 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
     <button class="tab" data-tab="lsd"><span class="num">5</span> F.931</button>
     <button class="tab" data-tab="boletas"><span class="num">6</span> Boletas</button>
     <button class="tab" data-tab="archivo"><span class="num">7</span> Archivo</button>
-    <button class="tab" data-tab="venc">Vencimientos</button>
+    <button class="tab" data-tab="venc" style="display:none">Vencimientos</button>
     <button class="tab" data-tab="reportes">Reportes</button>
     <button class="tab" data-tab="f931" style="display:none">F.931 (detalle)</button>
     <button class="tab" data-tab="param">Parámetros</button>
@@ -493,6 +521,7 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
     <span id="cierrePill" class="save-pill" role="status" title="Estado del período"></span>
     <button id="savePill" class="save-pill" type="button" aria-live="polite">…</button>
     <span id="rolPill" class="save-pill rol" title="Rol del usuario"></span>
+    <button id="vencBell" class="venc-bell" type="button" aria-haspopup="dialog" aria-label="Vencimientos del mes" title="Vencimientos del mes"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.3 16h15.4L18 12.6V9a6 6 0 0 0-6-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 19a2.5 2.5 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="venc-badge" id="vencBadge" style="display:none"></span></button>
     <button class="btn ghost" id="btnLogout" style="padding:5px 10px;font-size:11.5px;">Salir</button>
   </div>
 </div>
@@ -522,7 +551,6 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
       <button class="mod" data-go="lsd"><span class="paso">5</span><h3>F.931</h3><p>Archivo TXT para subir a ARCA y el F.931 estimado con las mismas bases.</p><div class="dato" id="dato931">—</div></button>
       <button class="mod" data-go="boletas"><span class="paso">6</span><h3>Boletas</h3><p>FAECYS, CEC, OSECAC e INACAP del mes.</p><div class="dato" id="datoBoletas">—</div></button>
       <button class="mod" data-go="archivo"><span class="paso">7</span><h3>Archivo</h3><p>Todas las liquidaciones: meses cerrados por el sistema y recibos reales anteriores.</p><div class="dato" id="datoArchivo">—</div></button>
-      <button class="mod" data-go="venc"><span class="paso paso-rombo" aria-hidden="true"></span><h3>Vencimientos</h3><p>Todo lo que se paga en el mes: sueldos, SAC, F.931, boletas, alimentos y Ganancias, con fecha e importe.</p><div class="dato" id="datoVenc">—</div></button>
       <button class="mod" data-go="reportes"><span class="paso paso-rombo" aria-hidden="true"></span><h3>Reportes del año</h3><p>Horas extra y ausencias por persona, conciliación del F.931 y evolución de sueldos contra paritaria e inflación.</p><div class="dato" id="datoRep">—</div></button>
     </div>
     <footer class="inicio-pie" aria-label="Steel SRL">
@@ -929,6 +957,7 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="vencPop" class="venc-pop" role="dialog" aria-label="Vencimientos" style="display:none"></div>
 <div id="reingresoOverlay" class="reingreso" style="display:none" role="dialog" aria-modal="true" aria-labelledby="reingresoTit">
   <div class="login-box"><h2 id="reingresoTit">La sesión venció</h2><p>Tus cambios no se perdieron: están esperando para guardarse. Ingresá la contraseña de <b id="reingresoEmail"></b>.</p>
   <input id="reingresoPass" type="password" class="cell txt" autocomplete="current-password" style="width:100%;margin-bottom:10px;" aria-label="Contraseña">
@@ -3228,6 +3257,7 @@ document.querySelectorAll('.mod').forEach(card=>{
 });
 function renderInicio(){
   try{ mostrarSacSegunMes(); }catch(e){}
+  try{ actualizarCampana(); }catch(e){ console.warn('campana', e); }
   const key = currentKey();
   document.getElementById('inicioPeriodo').textContent = selMes.value.charAt(0) + selMes.value.slice(1).toLowerCase() + ' ' + selAnio.value;
   const set = (id, html)=>{ document.getElementById(id).innerHTML = html; };
@@ -3261,7 +3291,6 @@ function renderInicio(){
     return `Licencias /${PARAMS.divisorLicencia} · prueba ${PARAMS.mesesPrueba} meses <span class="dim">· ${n} ${n===1?'persona':'personas'} a prueba${PARAMS_DB===false?' · sin guardar':''}</span>`;
   });
   seguro('datoSac', ()=>{ if(!esMesSac(key)) return '—'; const t = calcsSac(key).reduce((a,c)=>a+(c.sueldoNeto||0),0); return `${fmt(t)} <span class="dim">neto · ${periodoCerrado(key) ? 'listo para liquidar' : 'precálculo'}</span>`; });
-  seguro('datoVenc', ()=>{ const it = datosVencimientos(key); return it.length ? `${fmt(it.reduce((t,x)=>t+x.monto,0))} <span class="dim">· ${it.length} pagos en el mes</span>` : '—'; });
   seguro('datoRep', ()=> `${key.slice(0,4)} <span class="dim">· ausencias, F.931 y sueldos</span>`);
   seguro('datoCierre', ()=> cerrado ? '🔒 cerrado' + (SNAPSHOTS[key] ? ' · con fotografía' : '') : (ReglasEstado.esSimulacion(PARAMS, key) ? '◐ simulación: reglas sin validar' : '○ listo para revisar'));
   seguro('datoArchivo', ()=>{
@@ -6659,7 +6688,7 @@ function mesesConDatos(anio){
 }
 function tablaHTML(heads, rows, opts){
   opts = opts || {};
-  const num = (v, i) => (opts.texto||[]).includes(i) || typeof v !== 'number' ? esc(v==null?'':v) : fmt2(v);
+  const num = (v, i) => (opts.texto||[]).includes(i) || typeof v !== 'number' ? esc(v==null?'':v) : (Number.isInteger(v) && Math.abs(v) < 100000 ? v.toLocaleString('es-AR') : fmt2(v));
   return `<div class="table-scroll" style="max-height:62vh;"><table class="tbl-arch"><thead><tr>${heads.map((h,i)=>`<th${(opts.texto||[]).includes(i)?'':' class="num"'}>${esc(h)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r=>`<tr${r._cls?` style="${r._cls}"`:''}>${r.map((v,i)=>`<td${(opts.texto||[]).includes(i)?'':' class="num"'}>${num(v,i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
@@ -6672,14 +6701,61 @@ function bajarExcel(nombre, hojas){
   XLSX.writeFile(wb, nombre); showToast('Excel descargado ✓');
 }
 
+// ---- Gráficos SVG simples (sin librerías) ----
+const COLS_G = {naranja:'#F2600C', negro:'#1c1c1a', gris:'#9c9a90', verde:'#2a9660', rojo:'#C8102E', ocre:'#b8842a', azul:'#4e79a7', violeta:'#8b5cf6'};
+const fmtK = v => { const a = Math.abs(v); return a >= 1e6 ? (v/1e6).toFixed(a>=1e7?0:1).replace('.',',')+' M' : a >= 1e3 ? Math.round(v/1e3)+' k' : String(Math.round(v)); };
+function leyendaG(series){ return `<div class="g-ley">${series.map(s=>`<span><i style="background:${s.color};${s.dash?'height:2px;':''}"></i>${esc(s.name)}</span>`).join('')}</div>`; }
+function svgBarras(labels, series, opts){
+  opts = opts || {}; const W = 560, H = opts.h || 220, L = 48, B = 26, T = 10, R = 8, n = labels.length; if(!n) return '';
+  const totals = labels.map((_,i)=> opts.apiladas ? series.reduce((t,s)=>t+Math.max(0,Number(s.values[i])||0),0) : Math.max(...series.map(s=>Number(s.values[i])||0)));
+  const max = Math.max(1, ...totals) * 1.08, bw = (W-L-R)/n, y = v => T + (H-T-B) * (1 - v/max);
+  let g = '';
+  for(let k=0;k<=4;k++){ const v = max*k/4, yy = y(v); g += `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line-soft)"/><text x="${L-6}" y="${yy+3}" text-anchor="end" class="g-t">${(opts.fmt||fmtK)(v)}</text>`; }
+  labels.forEach((lb,i)=>{
+    const x0 = L + i*bw;
+    if(opts.apiladas){ let acc = 0; series.forEach(s=>{ const v = Math.max(0, Number(s.values[i])||0); if(!v) return; const y1 = y(acc+v), y2 = y(acc); g += `<rect x="${x0+bw*0.18}" y="${y1}" width="${bw*0.64}" height="${Math.max(0,y2-y1)}" fill="${s.color}"><title>${esc(lb)} · ${esc(s.name)}: ${(opts.fmtTip||fmt2)(v)}</title></rect>`; acc += v; }); }
+    else { const k = series.length, w = bw*0.7/k; series.forEach((s,j)=>{ const v = Number(s.values[i])||0; if(!v) return; g += `<rect x="${x0+bw*0.15+j*w}" y="${y(v)}" width="${w}" height="${Math.max(0,y(0)-y(v))}" fill="${s.color}" ${s.patron?'fill-opacity=".45"':''}><title>${esc(lb)} · ${esc(s.name)}: ${(opts.fmtTip||fmt2)(v)}</title></rect>`; }); }
+    g += `<text x="${x0+bw/2}" y="${H-8}" text-anchor="middle" class="g-t">${esc(lb)}</text>`;
+  });
+  (opts.lineas||[]).forEach(s=>{ const pts = labels.map((_,i)=>s.values[i]==null||s.values[i]==='' ? null : [L+i*bw+bw/2, y(Number(s.values[i]))]);
+    let d = ''; pts.forEach(p=>{ if(!p) return; d += (d?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1); });
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" ${s.dash?'stroke-dasharray="5 4"':''}/>` + pts.map((p,i)=>p?`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${s.color}"><title>${esc(labels[i])} · ${esc(s.name)}: ${(opts.fmtTip||fmt2)(s.values[i])}</title></circle>`:'').join(''); });
+  return `<svg viewBox="0 0 ${W} ${H}" class="g-svg" role="img">${g}</svg>` + leyendaG(series.concat(opts.lineas||[]));
+}
+function svgLineas(labels, series, opts){
+  opts = opts || {}; const W = 560, H = opts.h || 240, L = 48, B = 26, T = 10, R = 10, n = labels.length; if(n < 2) return '';
+  const vals = series.flatMap(s=>s.values.filter(v=>v!=null));
+  const min = Math.min(...vals), max = Math.max(...vals), pad = (max-min)*0.08 || 1, lo = min-pad, hi = max+pad;
+  const x = i => L + (W-L-R) * i/(n-1), y = v => T + (H-T-B) * (1 - (v-lo)/(hi-lo));
+  let g = '';
+  for(let k=0;k<=4;k++){ const v = lo + (hi-lo)*k/4, yy = y(v); g += `<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="var(--line-soft)"/><text x="${L-6}" y="${yy+3}" text-anchor="end" class="g-t">${(opts.fmt||(v=>v.toFixed(0)))(v)}</text>`; }
+  labels.forEach((lb,i)=>{ g += `<text x="${x(i)}" y="${H-8}" text-anchor="middle" class="g-t">${esc(lb)}</text>`; });
+  series.forEach(s=>{ let d = ''; s.values.forEach((v,i)=>{ if(v==null) return; d += (d?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1); });
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.ancho||2}" ${s.dash?'stroke-dasharray="5 4"':''}/>`
+      + s.values.map((v,i)=>v==null?'':`<circle cx="${x(i)}" cy="${y(v)}" r="2.5" fill="${s.color}"><title>${esc(labels[i])} · ${esc(s.name)}: ${(opts.fmt||(z=>z.toFixed(1)))(v)}</title></circle>`).join(''); });
+  return `<svg viewBox="0 0 ${W} ${H}" class="g-svg" role="img">${g}</svg>` + leyendaG(series);
+}
+function svgBarrasH(items, opts){
+  opts = opts || {}; if(!items.length) return '<p class="param-nota">Sin datos.</p>';
+  const W = 560, fila = 22, H = items.length*fila + 6, L = 170, R = 70, max = Math.max(1, ...items.map(x=>x.v));
+  return `<svg viewBox="0 0 ${W} ${H}" class="g-svg" role="img">${items.map((x,i)=>{ const w = (W-L-R) * x.v/max, yy = 3 + i*fila;
+    return `<text x="${L-8}" y="${yy+14}" text-anchor="end" class="g-t g-n">${esc(x.label.length>26 ? x.label.slice(0,25)+'…' : x.label)}</text>
+      <rect x="${L}" y="${yy+3}" width="${Math.max(1,w)}" height="${fila-8}" fill="${x.color||opts.color||COLS_G.naranja}"><title>${esc(x.label)}: ${esc(x.tip||'')}</title></rect>
+      <text x="${L+w+6}" y="${yy+14}" class="g-t">${esc(x.txt)}</text>`; }).join('')}</svg>`;
+}
+const panelG = (titulo, cuerpo, sub) => `<div class="g-panel"><div class="g-tit">${esc(titulo)}${sub?`<span>${esc(sub)}</span>`:''}</div>${cuerpo}</div>`;
+const kpiG = (lbl, val, sub) => `<div class="card"><div class="lbl">${esc(lbl)}</div><div class="val">${val}</div>${sub?`<div class="sub">${sub}</div>`:''}</div>`;
+
 // ---- (1) Horas extra, feriados y ausencias del año ----
 function datosAusencias(anio){
-  const porPersona = new Map(), detalle = [];
+  const porPersona = new Map(), detalle = [], porMes = new Map();
   const tipoLic = t => /suspens/i.test(t) ? 'susp' : /vacac/i.test(t) ? 'vac' : /enferm|accid|art\b/i.test(t) ? 'enf' : /sin goce|injustif|falta/i.test(t) ? 'falta' : 'otra';
   mesesConDatos(anio).forEach(({p, m, real})=>{
     const emps = real ? Object.keys(RECIBOS_REALES).filter(k=>k.startsWith(p+'|')).map(k=>EMPLOYEES.find(e=>e.legajo===Number(k.split('|')[1]))).filter(Boolean) : empleadosDelPeriodo(p);
+    const pm = {p, m, personas:0, rem:0, hs:0, hsPesos:0, vac:0, enf:0, otra:0, falta:0, susp:0};
     emps.forEach(emp=>{
       const d = {hs50:0, hs100:0, hsPesos:0, ferTrab:0, vac:0, enf:0, otra:0, falta:0, susp:0, llamados:0, adelantos:0};
+      const fila = preliqFila(p, emp, real ? 'real' : 'sistema'); if(fila){ pm.personas++; pm.rem += Number(fila.rem)||0; }
       if(real){
         (RECIBOS_REALES[p+'|'+emp.legajo].conceptos||[]).forEach(c=>{ const cod = String(c[0]), txt = String(c[1]||''), imp = Number(c[2])||0, u = Number(c[3])||0;
           if(cod==='2210'){ d.hs50 += u; d.hsPesos += imp; } else if(cod==='2220'){ d.hs100 += u; d.hsPesos += imp; }
@@ -6692,65 +6768,179 @@ function datosAusencias(anio){
           if(n.tipo==='Horas Extra 50%') d.hs50 += v; else if(n.tipo==='Horas Extra 100%') d.hs100 += v; else if(n.tipo==='Feriado Trabajado') d.ferTrab += v;
           else if(n.tipo==='Llamado de Atención') d.llamados++; else if(n.tipo==='Adelanto de Sueldo' || n.tipo==='Compra Steel') d.adelantos += v; });
         (nov.licencias||[]).forEach(l=>{ d[tipoLic(l.tipo||'')] += Number(l.dias)||0; });
-        const f = preliqFila(p, emp, 'sistema'); if(f) d.hsPesos = Number(f.hs)||0;
+        if(fila) d.hsPesos = Number(fila.hs)||0;
       }
+      ['vac','enf','otra','falta','susp','hsPesos'].forEach(k=>{ pm[k] += d[k]; }); pm.hs += d.hs50 + d.hs100;
       if(!Object.values(d).some(v=>v)) return;
-      detalle.push([p, nmMesCorto(m), emp.legajo, emp.nombre, d.hs50, d.hs100, d.hsPesos, d.ferTrab, d.vac, d.enf, d.otra, d.falta, d.susp, d.llamados, d.adelantos]);
-      const t = porPersona.get(emp.legajo) || {emp, meses:new Set(), hs50:0, hs100:0, hsPesos:0, ferTrab:0, vac:0, enf:0, otra:0, falta:0, susp:0, llamados:0, adelantos:0};
-      Object.keys(d).forEach(k=>{ t[k] += d[k]; }); if(d.hs50 || d.hs100) t.meses.add(p); porPersona.set(emp.legajo, t);
+      detalle.push([p, nmMesCorto(m), String(emp.legajo), emp.nombre, Respaldo.celda(fila && fila.cat || ''), d.hs50, d.hs100, d.hsPesos, d.ferTrab, d.vac, d.enf, d.otra, d.falta, d.susp, d.llamados, d.adelantos]);
+      const t = porPersona.get(emp.legajo) || {emp, cat:'', meses:new Set(), hs50:0, hs100:0, hsPesos:0, ferTrab:0, vac:0, enf:0, otra:0, falta:0, susp:0, llamados:0, adelantos:0};
+      Object.keys(d).forEach(k=>{ t[k] += d[k]; }); if(d.hs50 || d.hs100) t.meses.add(p); if(fila && fila.cat) t.cat = fila.cat; porPersona.set(emp.legajo, t);
     });
+    porMes.set(p, pm);
   });
-  const heads = ['Legajo','Nombre','Hs 50%','Hs 100%','$ horas extra','Meses con hs extra','Feriados trabajados','Días vacaciones','Días enfermedad / accidente','Otras licencias (días)','Faltas / sin goce (días)','Días suspensión','Llamados de atención','Adelantos y compras $'];
-  const rows = [...porPersona.values()].sort((a,b)=>b.hsPesos-a.hsPesos).map(t=>[t.emp.legajo, t.emp.nombre, t.hs50, t.hs100, t.hsPesos, t.meses.size, t.ferTrab, t.vac, t.enf, t.otra, t.falta, t.susp, t.llamados, t.adelantos]);
-  const tot = ['', 'TOTAL', ...heads.slice(2).map((h,i)=>rows.reduce((s,r)=>s+(Number(r[i+2])||0),0))];
-  const hDet = ['Período','Mes','Legajo','Nombre','Hs 50%','Hs 100%','$ horas extra','Feriados trabajados','Días vacaciones','Días enfermedad / accidente','Otras licencias','Faltas / sin goce','Días suspensión','Llamados de atención','Adelantos y compras $'];
-  return {heads, rows, tot, hDet, detalle};
+  const heads = ['Legajo','Nombre','Categoría','Hs 50%','Hs 100%','$ horas extra','Meses con hs extra','Feriados trabajados','Días vacaciones','Días enfermedad / accidente','Otras licencias (días)','Faltas / sin goce (días)','Días suspensión','Llamados de atención','Adelantos y compras $'];
+  const lista = [...porPersona.values()];
+  const rows = lista.sort((a,b)=>b.hsPesos-a.hsPesos).map(t=>[String(t.emp.legajo), t.emp.nombre, t.cat, t.hs50, t.hs100, t.hsPesos, t.meses.size, t.ferTrab, t.vac, t.enf, t.otra, t.falta, t.susp, t.llamados, t.adelantos]);
+  const tot = ['', 'TOTAL', '', ...heads.slice(3).map((h,i)=>rows.reduce((s,r)=>s+(Number(r[i+3])||0),0))];
+  const hDet = ['Período','Mes','Legajo','Nombre','Categoría','Hs 50%','Hs 100%','$ horas extra','Feriados trabajados','Días vacaciones','Días enfermedad / accidente','Otras licencias','Faltas / sin goce','Días suspensión','Llamados de atención','Adelantos y compras $'];
+  return {heads, rows, tot, hDet, detalle, lista, porMes:[...porMes.values()]};
+}
+function dashAusencias(anio){
+  const d = datosAusencias(anio), M = d.porMes, L = d.lista;
+  const sum = k => M.reduce((t,x)=>t+x[k],0);
+  const hs = sum('hs'), hsP = sum('hsPesos'), rem = sum('rem'), personasProm = M.length ? M.reduce((t,x)=>t+x.personas,0)/M.length : 0;
+  const aus = sum('enf') + sum('otra') + sum('falta') + sum('susp');
+  const labels = M.map(x=>nmMesCorto(x.m));
+  const topHs = L.filter(t=>t.hsPesos>0).sort((a,b)=>b.hsPesos-a.hsPesos).slice(0,10).map(t=>({label:t.emp.nombre, v:t.hsPesos, txt:fmtK(t.hsPesos)+' · '+(t.hs50+t.hs100)+' hs', tip:fmt2(t.hsPesos)}));
+  const topAus = L.map(t=>({t, v:t.enf+t.otra+t.falta+t.susp})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,10)
+    .map(({t,v})=>({label:t.emp.nombre, v, txt:v+' d'+(t.falta||t.susp?' · '+(t.falta+t.susp)+' sin justif./susp.':''), tip:`enfermedad ${t.enf} · otras ${t.otra} · faltas ${t.falta} · suspensión ${t.susp}`, color: (t.falta+t.susp) > t.v/2 ? COLS_G.rojo : COLS_G.ocre}));
+  return `<div class="cards">
+      ${kpiG('Horas extra del año', fmt(hs)+' hs', '$'+fmt(hsP)+(rem?` · ${(hsP/rem*100).toFixed(1).replace('.',',')}% del remunerativo`:''))}
+      ${kpiG('Días de vacaciones', fmt(sum('vac')), L.filter(t=>t.vac).length+' personas')}
+      ${kpiG('Ausencias (sin vacaciones)', fmt(aus)+' días', personasProm ? (aus/personasProm).toFixed(1).replace('.',',')+' días por persona en el año' : '')}
+      ${kpiG('Enfermedad / accidente', fmt(sum('enf'))+' días', 'faltas '+fmt(sum('falta'))+' · suspensiones '+fmt(sum('susp')))}
+    </div>
+    <div class="g-grid">
+      ${panelG('Horas extra por mes', svgBarras(labels, [{name:'$ horas extra', values:M.map(x=>x.hsPesos), color:COLS_G.naranja}], {fmtTip:v=>'$'+fmt2(v)}), 'en pesos')}
+      ${panelG('Ausencias por mes', svgBarras(labels, [{name:'Vacaciones', values:M.map(x=>x.vac), color:COLS_G.gris}, {name:'Enfermedad / accidente', values:M.map(x=>x.enf), color:COLS_G.ocre}, {name:'Otras licencias', values:M.map(x=>x.otra), color:COLS_G.azul}, {name:'Faltas / sin goce', values:M.map(x=>x.falta), color:COLS_G.rojo}, {name:'Suspensión', values:M.map(x=>x.susp), color:COLS_G.negro}], {apiladas:true, fmt:v=>Math.round(v), fmtTip:v=>v+' días'}), 'días')}
+      ${panelG('Quiénes hacen más horas extra', svgBarrasH(topHs), 'top 10 del año')}
+      ${panelG('Quiénes faltan más', svgBarrasH(topAus), 'enfermedad, licencias, faltas y suspensiones · en rojo, mayoría sin justificar')}
+    </div>
+    <details style="margin-top:14px;"><summary style="cursor:pointer;font-weight:600;">Ver el detalle por persona (${d.rows.length})</summary>
+      <p class="param-nota" style="margin:6px 0;">Enero a septiembre salen de los recibos del estudio (ahí no figuran los feriados trabajados ni los llamados de atención); desde octubre, de Novedades.</p>
+      ${tablaHTML(d.heads, [...d.rows, Object.assign(d.tot, {_cls:'font-weight:700;background:var(--panel2);'})], {texto:[0,1,2]})}</details>`;
 }
 
-// ---- (2) Conciliación F.931: estimado contra presentado ----
+// ---- (2) Conciliación F.931 ----
 function datosConciliacion(anio){
-  const heads = ['Período','Mes','Origen','301 Aportes S.S.','302 Aportes O.S.','351 Contrib. S.S.','352 Contrib. O.S.','312 L.R.T.','028 S.C.V.O.','FAL','Total estimado','F.931 presentado','Diferencia','Dif. %'];
-  const rows = [];
+  const meses = [];
   for(let m=1; m<=12; m++){
     const p = anio+'-'+String(m).padStart(2,'0'); const real = F931REAL[p] && F931REAL[p].f931_real != null ? Number(F931REAL[p].f931_real) : null;
-    let est = null;
-    if(p >= INICIO_SISTEMA && ((STATE[p] && Object.keys(STATE[p]).length) || SNAPSHOTS[p])){ try{ est = f931De(p); }catch(e){ console.warn('931', p, e); } }
-    if(!est && real == null) continue;
-    const T = est ? est.T : null, dif = est && real != null ? est.total - real : null;
-    const r = [p, nmMesCorto(m), est ? (periodoCerrado(p) ? 'Sistema · cerrado' : 'Sistema · abierto') : 'Estudio',
-      T ? T.aportesSS : '', T ? T.aportesOS : '', est ? est.contribSSaPagar : '', T ? T.contribOS : '', T ? T.art : '', T ? T.scv : '', T ? (T.fal||0) : '',
-      est ? est.total : '', real != null ? real : '', dif != null ? dif : '', dif != null && real ? (dif/real*100).toFixed(2)+'%' : ''];
-    if(dif != null && Math.abs(dif) > Math.max(1000, real*0.005)) r._cls = 'background:rgba(200,16,46,.06);';
-    rows.push(r);
+    const sis = p >= INICIO_SISTEMA && ((STATE[p] && Object.keys(STATE[p]).length) || SNAPSHOTS[p]);
+    let est = null; if(sis){ try{ est = f931De(p); }catch(e){ console.warn('931', p, e); } }
+    const reales = Object.keys(RECIBOS_REALES).filter(k=>k.startsWith(p+'|'));
+    let masa = 0, personas = 0;
+    if(p < INICIO_SISTEMA && reales.length){ reales.forEach(k=>{ masa += Number(RECIBOS_REALES[k].rem)||0; }); personas = reales.length; }
+    else if(sis){ const cs = calcsConSac(p); cs.forEach(c=>{ masa += Number(c.remunerativoTotal)||0; }); personas = cs.length; }
+    if(!est && real == null && !masa) continue;
+    meses.push({p, m, est, real, masa, personas, sis, cerrado: periodoCerrado(p)});
   }
-  return {heads, rows};
+  meses.forEach((x,i)=>{ const v = x.real != null ? x.real : (x.est ? x.est.total : null); x.valor = v;
+    const a = meses[i-1]; x.var = a && a.valor && v != null ? v/a.valor - 1 : null; x.varMasa = a && a.masa && x.masa ? x.masa/a.masa - 1 : null;
+    const mot = [];
+    if(x.m===6 || x.m===12) mot.push('SAC');
+    if(a && (a.m===6 || a.m===12)) mot.push('sale el SAC del mes anterior');
+    if(x.p === FAL_DESDE) mot.push('empieza el FAL (no suma: se descuenta de contribuciones)');
+    if(a && x.personas !== a.personas) mot.push((x.personas>a.personas?'+':'')+(x.personas-a.personas)+' personas');
+    if(x.var!=null && x.varMasa!=null && Math.abs(x.var - x.varMasa) > 0.03 && !(x.m===6||x.m===12) && !(a && (a.m===6||a.m===12))) mot.push('el F.931 se movió '+((x.var-x.varMasa)*100).toFixed(1)+' pp distinto que la masa salarial: revisar conceptos y alícuotas');
+    if(x.p === INICIO_SISTEMA) mot.push('primer mes liquidado con el sistema');
+    x.motivos = mot; });
+  return meses;
+}
+function dashConciliacion(anio){
+  const M = datosConciliacion(anio);
+  if(!M.length) return '<div class="foot-note">No hay meses con datos.</div>';
+  const pct = v => v==null ? '' : (v>0?'+':'')+(v*100).toFixed(1).replace('.',',')+'%';
+  const edit = puede('editar') || puede('parametros');
+  const izq = `<table class="tbl-arch"><thead><tr><th>Mes</th><th class="num">Estimado</th><th class="num">Presentado (ARCA)</th><th class="num">Diferencia</th></tr></thead><tbody>${M.map(x=>{
+      const dif = x.est && x.real != null ? x.est.total - x.real : null, mal = dif != null && Math.abs(dif) > Math.max(1000, x.real*0.005);
+      return `<tr><td><b>${nmMesCorto(x.m)}</b><span class="leg">${x.sis ? (x.cerrado?'sistema · cerrado':'sistema · abierto') : 'estudio'}</span></td>
+        <td class="num">${x.est ? fmt2(x.est.total) : '—'}</td>
+        <td><input class="cell" type="number" step="0.01" data-p931="${x.p}" value="${x.real ?? ''}" placeholder="cargar" style="width:130px;" ${edit?'':'disabled'}></td>
+        <td class="num" style="${mal?'color:var(--red);font-weight:700;':''}">${dif != null ? fmt2(dif) : ''}</td></tr>`; }).join('')}</tbody></table>
+    <p class="param-nota" style="margin-top:6px;">El presentado se guarda solo al salir del casillero (es el mismo dato de Archivo → "931 mensual"). En rojo, diferencias de más de $1.000 o del 0,5%.</p>`;
+  const labels = M.map(x=>nmMesCorto(x.m));
+  const der = panelG('F.931 por mes', svgBarras(labels, [{name:'Presentado', values:M.map(x=>x.real), color:COLS_G.negro}, {name:'Estimado (sin presentar)', values:M.map(x=>x.real==null && x.est ? x.est.total : null), color:COLS_G.naranja, patron:true}],
+      {fmtTip:v=>'$'+fmt2(v), lineas:[{name:'Masa remunerativa', values:M.map(x=>x.masa||null), color:COLS_G.gris, dash:true}]}), 'presentado vs estimado y masa salarial')
+    + panelG('Variación contra el mes anterior', `<table class="tbl-arch"><thead><tr><th>Mes</th><th class="num">F.931</th><th class="num">Masa rem.</th><th>Por qué</th></tr></thead><tbody>${M.map(x=>`<tr><td>${nmMesCorto(x.m)}</td>
+        <td class="num" style="font-weight:600;">${pct(x.var)}</td><td class="num">${pct(x.varMasa)}</td><td style="font-size:11px;color:var(--text-dim);">${x.motivos.map(esc).join(' · ')}</td></tr>`).join('')}</tbody></table>
+      <p class="param-nota" style="margin-top:6px;">Si el F.931 se mueve parecido a la masa salarial, la diferencia es la paritaria o la nómina. Las retenciones de <b>Ganancias</b> no van en el F.931: se depositan aparte como agente de retención (SICORE), así que no lo cambian.</p>`);
+  return `<div class="g-split"><div>${panelG('Estimado y presentado', izq, 'cargá lo que devuelve ARCA')}</div><div>${der}</div></div>`;
 }
 
-// ---- (3) Evolución de sueldos contra la paritaria y la inflación ----
+// ---- (3) Evolución de sueldos ----
+const IPC_INDEC = {'2025-12':2.8,'2026-01':2.9,'2026-02':2.9,'2026-03':3.4,'2026-04':2.6,'2026-05':2.1,'2026-06':1.9,'2026-07':2.1,'2026-08':1.7,'2026-09':1.9,'2026-10':2.2,'2026-11':1.5};   // INDEC, IPC nacional nivel general (% mensual)
+const ipcMes = p => { const v = (PARAMS.ipcMensual||{})[p]; return v!=null && v!=='' ? Number(v) : (IPC_INDEC[p] ?? null); };
+function ipcAcumulado(desde, hasta){   // inflación entre el mes "desde" y el mes "hasta" (meses posteriores a desde, hasta inclusive)
+  let f = 1, p = desde, faltan = [];
+  while(p < hasta){ p = Ganancias.mesSig(p); const v = ipcMes(p); if(v==null) faltan.push(p); else f *= 1 + v/100; }
+  return {v: f-1, faltan};
+}
+let EVO_F = {reg:'', cat:'', leg:'', desde:'', hasta:'', activos:true};
 function datosEvolucion(anio){
-  const meses = mesesConDatos(anio); if(meses.length < 2) return {heads:[], rows:[], meses, refConv:null};
+  const meses = mesesConDatos(anio); if(meses.length < 2) return null;
   const serie = new Map();
   meses.forEach(({p, m, real})=>{
     const emps = real ? Object.keys(RECIBOS_REALES).filter(k=>k.startsWith(p+'|')).map(k=>EMPLOYEES.find(e=>e.legajo===Number(k.split('|')[1]))).filter(Boolean) : empleadosDelPeriodo(p);
     emps.forEach(emp=>{ const f = preliqFila(p, emp, real ? 'real' : 'sistema'); if(!f || f.ingMes || f.bajaMes) return;
-      const s = serie.get(emp.legajo) || {emp, reg: Motor.regimenDe(emp, null).regimen, puntos:[]}; s.puntos.push({p, m, basico:Number(f.basico)||0, neto:Number(f.neto)||0, cat:f.cat}); serie.set(emp.legajo, s); });
+      const nov = (STATE[p]||{})[emp.legajo]; const jor = Motor.jornadaDe(emp, nov) || 1;
+      // básico de la categoría: el básico del recibo llevado a jornada completa (la media jornada cobra la mitad de la misma categoría)
+      const bc = (Number(f.basicoMes || f.basico)||0) / jor;
+      const reg = Motor.regimenDe(emp, null).regimen;
+      const s = serie.get(emp.legajo) || {emp, reg, puntos:[]}; s.puntos.push({p, m, basico:bc, neto:Number(f.neto)||0, cat:f.cat||'', jor}); serie.set(emp.legajo, s); });
   });
-  const varDe = (a, b) => a && b ? b/a - 1 : null;
-  const lista = [...serie.values()].filter(s=>s.puntos.length >= 2).map(s=>{ const a = s.puntos[0], b = s.puntos[s.puntos.length-1];
-    return Object.assign(s, {a, b, vB: varDe(a.basico, b.basico), vN: varDe(a.neto, b.neto)}); });
-  const convs = lista.filter(s=>s.reg==='convenio' && s.vB!=null).map(s=>s.vB).sort((x,y)=>x-y);
-  const refConv = convs.length ? convs[Math.floor(convs.length/2)] : null;   // mediana del aumento de básico en convenio = paritaria aplicada
-  const ipc = Number(((PARAMS.ipc||{})[anio])) ; const ipcV = isNaN(ipc) || !((PARAMS.ipc||{})[anio]) ? null : ipc/100;
-  const pct = v => v==null ? '' : (v*100).toFixed(1)+'%';
-  const heads = ['Legajo','Nombre','Régimen','Desde','Hasta','Básico inicial','Básico actual','Aumento básico','vs paritaria (pp)','Neto inicial','Neto actual','Aumento neto','vs inflación (pp)'];
-  const rows = lista.sort((x,y)=>(x.vB-(refConv||0))-(y.vB-(refConv||0))).map(s=>{
-    const dpar = refConv!=null && s.vB!=null ? (s.vB-refConv)*100 : null, dipc = ipcV!=null && s.vB!=null ? (s.vB-ipcV)*100 : null;
-    const r = [s.emp.legajo, s.emp.nombre, ({convenio:'Convenio', fuera_convenio:'Fuera de convenio', pasantia:'Pasantía'})[s.reg]||'', s.a.p, s.b.p, s.a.basico, s.b.basico, pct(s.vB), dpar==null?'':dpar.toFixed(1), s.a.neto, s.b.neto, pct(s.vN), dipc==null?'':dipc.toFixed(1)];
-    if(s.reg==='fuera_convenio' && dpar!=null && dpar < -0.5) r._cls = 'background:rgba(200,16,46,.06);';
-    return r; });
-  const hMes = ['Legajo','Nombre', ...meses.map(x=>nmMesCorto(x.m))];
-  const porMes = [...serie.values()].map(s=>[s.emp.legajo, s.emp.nombre, ...meses.map(x=>{ const q = s.puntos.find(y=>y.p===x.p); return q ? q.basico : ''; })]);
-  return {heads, rows, refConv, ipcV, hMes, porMes, meses};
+  return {meses, serie:[...serie.values()]};
+}
+function dashEvolucion(anio){
+  const D = datosEvolucion(anio); if(!D) return '<div class="foot-note">Hacen falta al menos dos meses con datos.</div>';
+  const ps = D.meses.map(x=>x.p);
+  if(!ps.includes(EVO_F.desde)) EVO_F.desde = ps[0]; if(!ps.includes(EVO_F.hasta) || EVO_F.hasta <= EVO_F.desde) EVO_F.hasta = ps[ps.length-1];
+  const ultimo = ps[ps.length-1];
+  const nombreReg = {convenio:'Convenio', fuera_convenio:'Fuera de convenio', pasantia:'Pasantía'};
+  const cats = [...new Set(D.serie.flatMap(s=>s.puntos.map(q=>q.cat)).filter(Boolean))].sort();
+  const pasa = s => (!EVO_F.reg || s.reg===EVO_F.reg) && (!EVO_F.cat || s.puntos.some(q=>q.cat===EVO_F.cat)) && (!EVO_F.leg || String(s.emp.legajo)===EVO_F.leg) && (!EVO_F.activos || s.puntos.some(q=>q.p===ultimo));
+  const en = (s, p) => s.puntos.find(q=>q.p===p);
+  const lista = D.serie.filter(pasa).map(s=>({s, a:en(s, EVO_F.desde), b:en(s, EVO_F.hasta)})).filter(x=>x.a && x.b && x.s.reg!=='pasantia');
+  // paritaria: mediana del aumento del básico de categoría de convenio en el mismo rango
+  const med = arr => { const v = arr.slice().sort((x,y)=>x-y); return v.length ? v[Math.floor(v.length/2)] : null; };
+  const conv = D.serie.filter(s=>s.reg==='convenio').map(s=>({a:en(s,EVO_F.desde), b:en(s,EVO_F.hasta)})).filter(x=>x.a && x.b && x.a.basico);
+  const par = med(conv.map(x=>x.b.basico/x.a.basico - 1));
+  const ipc = ipcAcumulado(EVO_F.desde, EVO_F.hasta);
+  const pct = v => v==null ? '—' : (v>0?'+':'')+(v*100).toFixed(1).replace('.',',')+'%';
+  const pp = v => v==null ? '' : (v>0?'+':'')+(v*100).toFixed(1).replace('.',',');
+  // por categoría
+  const porCat = new Map(); lista.forEach(x=>{ const c = x.b.cat || '—'; if(!porCat.has(c)) porCat.set(c, []); porCat.get(c).push(x); });
+  const catRows = [...porCat.entries()].sort().map(([c, xs])=>{ const a = med(xs.map(x=>x.a.basico)), b = med(xs.map(x=>x.b.basico)), v = a ? b/a-1 : null;
+    return [c, xs.length, a, b, pct(v), pp(v!=null&&par!=null ? v-par : null), pp(v!=null ? v-ipc.v : null)]; });
+  const perRows = lista.map(({s,a,b})=>{ const v = a.basico ? b.basico/a.basico-1 : null, vn = a.neto ? b.neto/a.neto-1 : null;
+    const r = [String(s.emp.legajo), s.emp.nombre, nombreReg[s.reg]||'', b.cat, a.basico, b.basico, pct(v), pp(v!=null&&par!=null ? v-par : null), pp(v!=null ? v-ipc.v : null), a.neto, b.neto, pct(vn)];
+    if(v!=null && v < ipc.v - 0.005) r._cls = 'background:rgba(200,16,46,.06);'; return r; }).sort((x,y)=>parseFloat(String(x[6]).replace(',','.')) - parseFloat(String(y[6]).replace(',','.')));
+  // gráfico: índice base 100 en "desde"
+  const rango = ps.filter(p=>p>=EVO_F.desde && p<=EVO_F.hasta), labels = rango.map(p=>nmMesCorto(parseInt(p.slice(5))));
+  const idx = (fn) => rango.map(p=>{ const v = fn(p); return v==null ? null : v*100; });
+  const ipcSerie = idx(p=>{ if(p===EVO_F.desde) return 1; const r = ipcAcumulado(EVO_F.desde, p); return r.faltan.length ? null : 1+r.v; });
+  const parSerie = idx(p=>{ const v = med(conv.map(x=>{ const q = en(x.a ? D.serie.find(s=>s.puntos.includes(x.a)) : null, p); return q && x.a.basico ? q.basico/x.a.basico : null; }).filter(v=>v!=null)); return v; });
+  const lineas = [{name:'Inflación (IPC)', values:ipcSerie, color:COLS_G.rojo, dash:true}, {name:'Paritaria (convenio)', values:parSerie, color:COLS_G.gris, ancho:2.5}];
+  const elegido = EVO_F.leg ? lista[0] : null;
+  if(elegido) lineas.push({name:elegido.s.emp.nombre, values:idx(p=>{ const q = en(elegido.s, p); return q && elegido.a.basico ? q.basico/elegido.a.basico : null; }), color:COLS_G.naranja, ancho:3});
+  else if(EVO_F.cat && porCat.size){ const xs = porCat.get(EVO_F.cat) || []; lineas.push({name:EVO_F.cat, values:idx(p=>med(xs.map(x=>{ const q = en(x.s,p); return q && x.a.basico ? q.basico/x.a.basico : null; }).filter(v=>v!=null))), color:COLS_G.naranja, ancho:3}); }
+  else { const fc = lista.filter(x=>x.s.reg==='fuera_convenio'); if(fc.length) lineas.push({name:'Fuera de convenio (mediana)', values:idx(p=>med(fc.map(x=>{ const q = en(x.s,p); return q && x.a.basico ? q.basico/x.a.basico : null; }).filter(v=>v!=null))), color:COLS_G.naranja, ancho:3}); }
+  const opt = (v, t, sel) => `<option value="${esc(v)}" ${String(sel)===String(v)?'selected':''}>${esc(t)}</option>`;
+  const personas = D.serie.filter(s=>(!EVO_F.reg || s.reg===EVO_F.reg) && (!EVO_F.cat || s.puntos.some(q=>q.cat===EVO_F.cat))).sort((a,b)=>a.emp.nombre.localeCompare(b.emp.nombre));
+  const ipcMeses = []; for(let m=1;m<=12;m++){ const p = anio+'-'+String(m).padStart(2,'0'); ipcMeses.push(p); }
+  const editIpc = puede('parametros');
+  return `<div class="foot-note no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+      <select class="cell" data-evo="reg">${opt('','Régimen: todos',EVO_F.reg)}${opt('convenio','Convenio',EVO_F.reg)}${opt('fuera_convenio','Fuera de convenio',EVO_F.reg)}</select>
+      <select class="cell" data-evo="cat">${opt('','Categoría: todas',EVO_F.cat)}${cats.map(c=>opt(c,c,EVO_F.cat)).join('')}</select>
+      <select class="cell" data-evo="leg" style="min-width:220px;">${opt('','Persona: todas',EVO_F.leg)}${personas.map(s=>opt(s.emp.legajo, s.emp.nombre, EVO_F.leg)).join('')}</select>
+      <label style="font-size:12px;">Desde <select class="cell" data-evo="desde">${ps.map(p=>opt(p, labelPeriodo(p), EVO_F.desde)).join('')}</select></label>
+      <label style="font-size:12px;">Hasta <select class="cell" data-evo="hasta">${ps.filter(p=>p>EVO_F.desde).map(p=>opt(p, labelPeriodo(p), EVO_F.hasta)).join('')}</select></label>
+      <label style="font-size:12px;"><input type="checkbox" data-evo="activos" ${EVO_F.activos?'checked':''}> Solo personal activo</label></div>
+    <div class="cards">
+      ${kpiG('Paritaria (básico de convenio)', pct(par), 'mediana de las categorías, '+labelPeriodo(EVO_F.desde)+' → '+labelPeriodo(EVO_F.hasta))}
+      ${kpiG('Inflación (IPC INDEC)', pct(ipc.v), ipc.faltan.length ? 'falta el IPC de '+ipc.faltan.map(labelPeriodo).join(', ') : 'mismo período')}
+      ${kpiG('Paritaria contra inflación', pp(par!=null ? par-ipc.v : null)+' pp', par!=null && par < ipc.v ? 'el básico de convenio perdió contra la inflación' : 'el básico de convenio le ganó a la inflación')}
+      ${kpiG('Personas debajo de la inflación', String(perRows.filter(r=>r._cls).length), 'de '+perRows.length+' en el filtro')}
+    </div>
+    <div class="g-grid">
+      ${panelG('Evolución del básico (base 100 = '+labelPeriodo(EVO_F.desde)+')', svgLineas(labels, lineas, {fmt:v=>v.toFixed(0)}), 'básico de categoría a jornada completa')}
+      ${panelG('Por categoría', tablaHTML(['Categoría','Personas','Básico inicial','Básico final','Aumento','vs paritaria (pp)','vs inflación (pp)'], catRows, {texto:[0,1,4,5,6]}), 'mediana del básico de la categoría')}
+    </div>
+    <div class="g-panel" style="margin-top:12px;"><div class="g-tit">Por persona<span>en rojo, quienes quedaron por debajo de la inflación</span></div>
+      ${tablaHTML(['Legajo','Nombre','Régimen','Categoría','Básico inicial','Básico final','Aumento básico','vs paritaria (pp)','vs inflación (pp)','Neto inicial','Neto final','Aumento neto'], perRows, {texto:[0,1,2,3,6,7,8,11]})}</div>
+    <details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:600;">IPC mensual del INDEC (${esc(anio)})</summary>
+      <p class="param-nota" style="margin:6px 0;">Cargado del INDEC hasta noviembre 2026. El INDEC publica cada mes a mediados del mes siguiente (el de diciembre, a mediados de enero): cargalo acá cuando salga. Lo que escribas reemplaza el valor de fábrica.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">${ipcMeses.map(p=>`<label style="font-size:11.5px;display:flex;flex-direction:column;gap:2px;">${nmMesCorto(parseInt(p.slice(5)))}<input class="cell" type="number" step="0.1" data-ipc="${p}" value="${ipcMes(p) ?? ''}" placeholder="—" style="width:64px;" ${editIpc?'':'disabled'}></label>`).join('')}</div></details>`;
 }
 
 let REP_TAB = 'aus';
@@ -6759,28 +6949,33 @@ function renderReportes(){
   document.querySelectorAll('#repTabs [data-rep]').forEach(b=>b.classList.toggle('primary', b.dataset.rep===REP_TAB));
   try{
     if(REP_TAB==='aus'){
-      const d = datosAusencias(anio);
-      cont.innerHTML = `<p class="param-nota">Totales de ${esc(anio)} por persona, ordenados por gasto en horas extra. Enero a septiembre salen de los recibos del estudio (ahí no figuran los feriados trabajados ni los llamados de atención); desde octubre, de Novedades.</p>`
-        + tablaHTML(d.heads, [...d.rows, Object.assign(d.tot, {_cls:'font-weight:700;background:var(--panel2);'})], {texto:[1]});
-      document.getElementById('repXlsx').onclick = ()=>bajarExcel('Horas-y-ausencias-'+anio+'.xlsx', [['Por persona', d.heads, [...d.rows, d.tot]], ['Por mes', d.hDet, d.detalle]]);
+      cont.innerHTML = dashAusencias(anio);
+      document.getElementById('repXlsx').onclick = ()=>{ const d = datosAusencias(anio); bajarExcel('Horas-y-ausencias-'+anio+'.xlsx', [['Por persona', d.heads, [...d.rows, d.tot]], ['Por mes', d.hDet, d.detalle]]); };
     } else if(REP_TAB==='931'){
-      const d = datosConciliacion(anio);
-      cont.innerHTML = `<p class="param-nota">Lo que estima el liquidador contra el F.931 que se presentó en ARCA. Cargá el presentado de cada mes en Archivo → "931 mensual". En rojo, diferencias de más de $1.000 o del 0,5%.</p>`
-        + (d.rows.length ? tablaHTML(d.heads, d.rows, {texto:[0,1,2,13]}) : '<div class="foot-note">No hay meses para comparar.</div>');
-      document.getElementById('repXlsx').onclick = ()=>bajarExcel('Conciliacion-F931-'+anio+'.xlsx', [['Conciliación', d.heads, d.rows]]);
+      cont.innerHTML = dashConciliacion(anio);
+      cont.querySelectorAll('[data-p931]').forEach(inp=>inp.addEventListener('change', async ()=>{
+        const p = inp.dataset.p931, prev = F931REAL[p] || {periodo:p}, v = inp.value.trim();
+        const row = {periodo:p, sueldo_neto:prev.sueldo_neto??null, f931_real: v==='' ? null : Number(v), paritaria:prev.paritaria??null, observacion:prev.observacion??null, detalle:prev.detalle??null};
+        if(await dbUpsert('f931_mensual', [row], 'periodo')){ F931REAL[p] = row; showToast('F.931 presentado de '+labelPeriodo(p)+' guardado ✓'); renderReportes(); }
+      }));
+      document.getElementById('repXlsx').onclick = ()=>{ const M = datosConciliacion(anio);
+        bajarExcel('Conciliacion-F931-'+anio+'.xlsx', [['Conciliación', ['Período','Origen','301 Aportes S.S.','302 Aportes O.S.','351 Contrib. S.S.','352 Contrib. O.S.','312 L.R.T.','028 S.C.V.O.','FAL','Total estimado','Presentado','Diferencia','Var. F.931','Var. masa','Personas','Masa remunerativa','Por qué'],
+          M.map(x=>{ const T = x.est ? x.est.T : null; return [x.p, x.sis?(x.cerrado?'Sistema · cerrado':'Sistema · abierto'):'Estudio', T?T.aportesSS:'', T?T.aportesOS:'', x.est?x.est.contribSSaPagar:'', T?T.contribOS:'', T?T.art:'', T?T.scv:'', T?(T.fal||0):'', x.est?x.est.total:'', x.real??'', x.est && x.real!=null ? x.est.total-x.real : '', x.var==null?'':(x.var*100).toFixed(2)+'%', x.varMasa==null?'':(x.varMasa*100).toFixed(2)+'%', x.personas, x.masa, x.motivos.join(' · ')]; })]]); };
     } else {
-      const d = datosEvolucion(anio);
-      const ipcVal = (PARAMS.ipc||{})[anio] ?? '';
-      cont.innerHTML = `<p class="param-nota">Aumento del básico de cada persona entre el primer y el último mes del año (sin meses de ingreso o baja). Paritaria = aumento mediano del básico en convenio: <b>${d.refConv!=null ? (d.refConv*100).toFixed(1)+'%' : '—'}</b>.
-        Inflación del período <input class="cell" type="number" step="0.1" id="repIpc" value="${esc(ipcVal)}" placeholder="IPC %" style="width:80px;display:inline-block;" ${puede('parametros')?'':'disabled'}>%
-        (cargala del INDEC para comparar). En rojo, fuera de convenio que quedaron por debajo de la paritaria.</p>`
-        + (d.rows.length ? tablaHTML(d.heads, d.rows, {texto:[1,2,3,4,7,8,11,12]}) : '<div class="foot-note">Hacen falta al menos dos meses con datos.</div>');
-      const i = document.getElementById('repIpc'); if(i) i.onchange = ()=>{ PARAMS.ipc = Object.assign({}, PARAMS.ipc||{}, {[anio]: i.value===''?null:Number(i.value)}); guardarParametros(); renderReportes(); };
-      document.getElementById('repXlsx').onclick = ()=>bajarExcel('Evolucion-sueldos-'+anio+'.xlsx', [['Evolución', d.heads, d.rows], ['Básico por mes', d.hMes||[], d.porMes||[]]]);
+      cont.innerHTML = dashEvolucion(anio);
+      cont.querySelectorAll('[data-evo]').forEach(el=>el.addEventListener('change', ()=>{ const k = el.dataset.evo; EVO_F[k] = el.type==='checkbox' ? el.checked : el.value; if(k==='reg'||k==='cat') EVO_F.leg = ''; renderReportes(); }));
+      cont.querySelectorAll('[data-ipc]').forEach(el=>el.addEventListener('change', ()=>{ const p = el.dataset.ipc, v = el.value.trim();
+        PARAMS.ipcMensual = Object.assign({}, PARAMS.ipcMensual||{}); if(v==='') delete PARAMS.ipcMensual[p]; else PARAMS.ipcMensual[p] = Number(v); guardarParametros(); renderReportes(); }));
+      document.getElementById('repXlsx').onclick = ()=>{ const D = datosEvolucion(anio); if(!D) return;
+        const ps = D.meses.map(x=>x.p);
+        bajarExcel('Evolucion-sueldos-'+anio+'.xlsx', [['Básico de categoría por mes', ['Legajo','Nombre','Régimen','Categoría', ...ps], D.serie.map(s=>[String(s.emp.legajo), s.emp.nombre, s.reg, (s.puntos[s.puntos.length-1]||{}).cat||'', ...ps.map(p=>{ const q = s.puntos.find(y=>y.p===p); return q ? q.basico : ''; })])],
+          ['Neto por mes', ['Legajo','Nombre', ...ps], D.serie.map(s=>[String(s.emp.legajo), s.emp.nombre, ...ps.map(p=>{ const q = s.puntos.find(y=>y.p===p); return q ? q.neto : ''; })])],
+          ['IPC', ['Mes','IPC mensual %'], ps.map(p=>[p, ipcMes(p) ?? ''])]]); };
     }
   }catch(e){ console.warn('reportes', e); cont.innerHTML = '<div class="foot-note" style="color:var(--red)">No se pudo armar el reporte: '+esc(e.message||e)+'</div>'; }
 }
 document.querySelectorAll('#repTabs [data-rep]').forEach(b=>b.addEventListener('click', ()=>{ REP_TAB = b.dataset.rep; renderReportes(); }));
+
 
 // ---- (4) Vencimientos: lo que se paga en el mes calendario elegido ----
 function datosVencimientos(mesPago){
@@ -6790,22 +6985,22 @@ function datosVencimientos(mesPago){
   const hayPrev = prev >= INICIO_SISTEMA && ((STATE[prev] && Object.keys(STATE[prev]).length) || SNAPSHOTS[prev]);
   if(hayPrev){
     const calcs = calcsDelPeriodo(prev), sum = k => calcs.reduce((t,c)=>t+(Number(c[k])||0),0);
-    items.push({dia:1, fecha:'del '+f(1)+' al '+f(5), que:'Sueldos de '+labelPeriodo(prev), monto:sum('sueldoNeto'), estado:defin, nota:calcs.length+' personas · neto a depositar'});
+    items.push({dia:1, vence:5, fecha:'del '+f(1)+' al '+f(5), que:'Sueldos de '+labelPeriodo(prev), monto:sum('sueldoNeto'), estado:defin, nota:calcs.length+' personas · neto a depositar'});
     const alim = calcs.filter(c=>c.retencionAlimentaria);
-    if(alim.length) items.push({dia:1, fecha:'del '+f(1)+' al '+f(10), que:'Retención por alimentos de '+labelPeriodo(prev), monto:sum('retencionAlimentaria'), estado:defin, nota:alim.map(c=>c.emp.nombre+' → '+((c.emp.retencionAlimentaria||{}).beneficiario||'')).join(' · ')});
+    if(alim.length) items.push({dia:1, vence:10, fecha:'del '+f(1)+' al '+f(10), que:'Retención por alimentos de '+labelPeriodo(prev), monto:sum('retencionAlimentaria'), estado:defin, nota:alim.map(c=>c.emp.nombre+' → '+((c.emp.retencionAlimentaria||{}).beneficiario||'')).join(' · ')});
     let est = null; try{ est = f931De(prev); }catch(e){}
-    if(est) items.push({dia:10, fecha:'≈ '+f(10), que:'F.931 de '+labelPeriodo(prev)+(esMesSac(prev)?' (sueldo + SAC)':''), monto:est.total, estado:defin, nota:(est.T.fal ? 'incluye FAL '+fmt2(est.T.fal)+' (VEP 266-019-019) · ' : '')+'fecha según calendario ARCA'});
+    if(est) items.push({dia:10, vence:10, fecha:'≈ '+f(10), que:'F.931 de '+labelPeriodo(prev)+(esMesSac(prev)?' (sueldo + SAC)':''), monto:est.total, estado:defin, nota:(est.T.fal ? 'incluye FAL '+fmt2(est.T.fal)+' (VEP 266-019-019) · ' : '')+'fecha según calendario ARCA'});
     const b = Motor.boletas(calcsConSac(prev));
-    if(b.totalOsecac) items.push({dia:10, fecha:f(10), que:'OSECAC contribución de '+labelPeriodo(prev), monto:b.totalOsecac, estado:defin});
-    if(b.totalFaecys) items.push({dia:11, fecha:f(11), que:'FAECYS 0,5% de '+labelPeriodo(prev), monto:b.totalFaecys, estado:defin});
-    if(b.totalSindical) items.push({dia:11, fecha:f(11), que:'CEC cuota sindical 2% de '+labelPeriodo(prev), monto:b.totalSindical, estado:defin});
-    if(b.totalInacap) items.push({dia:15, fecha:f(15), que:'INACAP de '+labelPeriodo(prev), monto:b.totalInacap, estado:defin});
+    if(b.totalOsecac) items.push({dia:10, vence:10, fecha:f(10), que:'OSECAC contribución de '+labelPeriodo(prev), monto:b.totalOsecac, estado:defin});
+    if(b.totalFaecys) items.push({dia:11, vence:11, fecha:f(11), que:'FAECYS 0,5% de '+labelPeriodo(prev), monto:b.totalFaecys, estado:defin});
+    if(b.totalSindical) items.push({dia:11, vence:11, fecha:f(11), que:'CEC cuota sindical 2% de '+labelPeriodo(prev), monto:b.totalSindical, estado:defin});
+    if(b.totalInacap) items.push({dia:15, vence:15, fecha:f(15), que:'INACAP de '+labelPeriodo(prev), monto:b.totalInacap, estado:defin});
     const gan = calcsConSac(prev).reduce((t,c)=>t+(Number(c.retencionGanancias)||0),0);
-    if(gan) items.push({dia:13, fecha:'según SICORE', que:'Ganancias retenidas de '+labelPeriodo(prev), monto:gan, estado:defin, nota:'depósito como agente de retención: confirmá la fecha con el estudio'});
+    if(gan) items.push({dia:13, vence:13, fecha:'≈ '+f(13)+' (SICORE)', que:'Ganancias retenidas de '+labelPeriodo(prev), monto:gan, estado:defin, nota:'depósito como agente de retención: confirmá la fecha con el estudio'});
   }
   if(esMesSac(mesPago) && PARAMS.sac !== false){
     const sac = calcsSac(mesPago);
-    if(sac.length) items.push({dia: m===6 ? 30 : 18, fecha: f(m===6 ? 30 : 18), que:'SAC '+(m===6?'1°':'2°')+' semestre '+a, monto:sac.reduce((t,c)=>t+(Number(c.sueldoNeto)||0),0), estado: periodoCerrado(mesPago) ? 'definitivo' : 'estimado', nota:'neto a depositar · hasta 4 días hábiles de gracia'});
+    if(sac.length) items.push({dia: m===6 ? 30 : 18, vence: m===6 ? 30 : 18, fecha: f(m===6 ? 30 : 18), que:'SAC '+(m===6?'1°':'2°')+' semestre '+a, monto:sac.reduce((t,c)=>t+(Number(c.sueldoNeto)||0),0), estado: periodoCerrado(mesPago) ? 'definitivo' : 'estimado', nota:'neto a depositar · hasta 4 días hábiles de gracia'});
   }
   return items.sort((x,y)=>x.dia-y.dia);
 }
@@ -6819,6 +7014,62 @@ function renderVencimientos(){
     : `<div class="foot-note">No hay pagos calculados para ${esc(labelPeriodo(k))}: el mes anterior no tiene datos en el sistema.</div>`;
   document.getElementById('vencXlsx').onclick = ()=>bajarExcel('Vencimientos-'+k+'.xlsx', [['Vencimientos', ['Fecha','Qué se paga','Importe','Estado','Detalle'], items.map(x=>[x.fecha, x.que, x.monto, x.estado, x.nota||''])]]);
 }
+
+// ---- Campana de vencimientos: alerta con fechas reales (hoy), lo pagado se marca a mano ----
+function hoyKey(){ const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+const pagoId = (mes, it) => mes+'|'+it.que;
+const estaPagado = (mes, it) => !!((PARAMS.pagos||{})[pagoId(mes, it)]);
+function vencimientosAlerta(){
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const mes = hoyKey(), sig = Ganancias.mesSig(mes);
+  const lista = [];
+  [mes, sig].forEach(k=>{ const [a,m] = k.split('-').map(Number);
+    datosVencimientos(k).forEach(it=>{ const d = new Date(a, m-1, Math.min(it.vence||it.dia, new Date(a, m, 0).getDate()));
+      const dias = Math.round((d - hoy)/86400000); lista.push(Object.assign({}, it, {mes:k, fechaD:d, dias, pagado: estaPagado(k, it)})); }); });
+  return {mes, lista: lista.filter(x=>x.mes===mes || x.dias <= 10)};
+}
+function chipVenc(x){
+  if(x.pagado) return '<span class="chip ok">pagado</span>';
+  if(x.dias < 0) return `<span class="chip vencido">venció hace ${-x.dias} día${x.dias===-1?'':'s'}</span>`;
+  if(x.dias === 0) return '<span class="chip hoy">vence hoy</span>';
+  if(x.dias <= 7) return `<span class="chip pronto">en ${x.dias} día${x.dias===1?'':'s'}</span>`;
+  return `<span class="chip">en ${x.dias} días</span>`;
+}
+function actualizarCampana(){
+  const bell = document.getElementById('vencBell'), badge = document.getElementById('vencBadge'); if(!bell) return;
+  let r; try{ r = vencimientosAlerta(); }catch(e){ console.warn('vencimientos', e); return; }
+  if(PARAMS.pagos == null && typeof guardarParametros === 'function'){   // primera vez: lo ya vencido se da por pagado
+    PARAMS.pagos = {}; r.lista.filter(x=>x.dias < 0).forEach(x=>{ PARAMS.pagos[pagoId(x.mes, x)] = 'inicial'; x.pagado = true; }); guardarParametros(); }
+  const pend = r.lista.filter(x=>!x.pagado && x.dias <= 7);
+  const urg = pend.some(x=>x.dias <= 2);
+  bell.classList.toggle('urgente', urg); bell.classList.toggle('alerta', !urg && pend.length > 0);
+  badge.style.display = pend.length ? 'flex' : 'none'; badge.textContent = pend.length;
+  bell.title = pend.length ? pend.length+' pago'+(pend.length===1?'':'s')+' en los próximos 7 días' : 'Vencimientos del mes';
+  if(document.getElementById('vencPop').style.display !== 'none') pintarPopVenc(r);
+}
+function pintarPopVenc(r){
+  r = r || vencimientosAlerta();
+  const pop = document.getElementById('vencPop'); const delMes = r.lista.filter(x=>x.mes===r.mes);
+  const tot = delMes.reduce((t,x)=>t+x.monto,0), pag = delMes.filter(x=>x.pagado).reduce((t,x)=>t+x.monto,0);
+  const orden = r.lista.slice().sort((a,b)=>(a.pagado-b.pagado) || (a.fechaD-b.fechaD));
+  const puedeMarcar = puede('parametros');
+  pop.innerHTML = `<h4>Vencimientos de ${esc(labelPeriodo(r.mes))}</h4>
+    <div class="venc-tot"><span>Total del mes <b>$${fmt2(tot)}</b></span><span>Pagado <b>$${fmt2(pag)}</b></span><span>Falta <b style="color:var(--orange-dim)">$${fmt2(tot-pag)}</b></span></div>
+    ${orden.length ? orden.map(x=>`<div class="venc-it ${x.pagado?'pagado':''}">
+      <input type="checkbox" data-pago="${esc(pagoId(x.mes, x))}" ${x.pagado?'checked':''} ${puedeMarcar?'':'disabled'} aria-label="Marcar como pagado: ${esc(x.que)}" title="Marcar como pagado">
+      <span class="venc-q">${esc(x.que)}</span><span class="venc-m">$${fmt2(x.monto)}</span>
+      <span class="venc-f">${chipVenc(x)} ${esc(x.fecha)}${x.estado==='estimado'?' · estimado':''}</span></div>`).join('') : '<p class="param-nota">No hay pagos calculados para este mes.</p>'}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;"><button class="btn ghost" id="vencVerMes">Ver el mes completo</button><button class="btn ghost" id="vencCerrar">Cerrar</button></div>`;
+  pop.querySelectorAll('[data-pago]').forEach(cb=>cb.addEventListener('change', ()=>{
+    PARAMS.pagos = Object.assign({}, PARAMS.pagos||{}); if(cb.checked) PARAMS.pagos[cb.dataset.pago] = new Date().toISOString().slice(0,10); else delete PARAMS.pagos[cb.dataset.pago];
+    guardarParametros(); actualizarCampana(); }));
+  pop.querySelector('#vencVerMes').onclick = ()=>{ pop.style.display = 'none'; const [a,m] = r.mes.split('-'); document.getElementById('selAnio').value = a; document.getElementById('selMes').value = MESES[parseInt(m)-1]; onPeriodChange(); irA('venc'); };
+  pop.querySelector('#vencCerrar').onclick = ()=>{ pop.style.display = 'none'; };
+}
+document.getElementById('vencBell').addEventListener('click', ev=>{ ev.stopPropagation(); const pop = document.getElementById('vencPop');
+  if(pop.style.display === 'none'){ pop.style.display = 'block'; pintarPopVenc(); } else pop.style.display = 'none'; });
+document.addEventListener('click', ev=>{ const pop = document.getElementById('vencPop'); if(pop.style.display !== 'none' && !pop.contains(ev.target) && ev.target.id !== 'vencBell') pop.style.display = 'none'; });
+document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape') document.getElementById('vencPop').style.display = 'none'; });
 
 // ===================== Comprobantes de adelantos (efectivo y compras en la empresa) =====================
 function numeroEnLetras(n){
