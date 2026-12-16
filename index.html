@@ -403,6 +403,32 @@ td.basico input{color:var(--orange);font-weight:600;min-width:120px;font-size:13
 .arch-tabs button.on{color:var(--text);border-bottom-color:var(--orange);}
 .arch-tabs select{margin-left:auto;font-size:12px;width:auto !important;flex:0 0 auto;min-width:0;}
 .arch-tabs select.on{border-color:var(--orange);}
+.cmp-banner{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:3px;margin:4px 0 14px;}
+.cmp-banner b{display:block;font-size:15px;} .cmp-banner span{font-size:12px;color:var(--text-dim);}
+.cmp-banner.ok{background:rgba(42,150,96,.08);border:1px solid rgba(42,150,96,.35);}
+.cmp-banner.alerta{background:rgba(200,16,46,.06);border:1px solid rgba(200,16,46,.4);}
+.cmp-ico{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;flex:0 0 30px;}
+.cmp-banner.ok .cmp-ico{background:var(--green);} .cmp-banner.alerta .cmp-ico{background:var(--red);}
+.cmp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;align-items:start;}
+.cmp-card,.cmp-cat{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:12px 14px;}
+.cmp-card.ctrl{border-left:4px solid var(--red);}
+.cmp-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+.cmp-top .leg{display:block;font-size:11px;color:var(--text-dim);font-family:var(--mono);}
+.cmp-var{font-family:var(--mono);font-weight:800;font-size:18px;color:var(--red);} .cmp-var.neg{color:var(--orange-dim);}
+.cmp-neto{font-family:var(--mono);font-size:12px;color:var(--text-dim);margin:6px 0;} .cmp-neto b{color:var(--text);}
+.cmp-por{font-size:12px;font-weight:600;color:var(--red);} .cmp-mot,.cmp-nov{font-size:11.5px;color:var(--text-dim);margin-top:4px;}
+.cmp-ir{margin-top:8px;padding:3px 10px;font-size:11.5px;}
+.cmp-sub{font-size:14px;font-weight:800;margin:18px 0 8px;} .cmp-sub span{font-weight:400;font-size:11px;color:var(--text-dim);margin-left:8px;}
+.cmp-cat summary{list-style:none;cursor:pointer;} .cmp-cat summary::-webkit-details-marker{display:none;}
+.cmp-cat.con{border-left:4px solid var(--red);} .cmp-cat:not(.con){border-left:4px solid var(--green);}
+.cmp-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;}
+.cmp-kpis span{display:block;font-size:10.5px;color:var(--text-dim);} .cmp-kpis b{font-family:var(--mono);font-size:15px;}
+.cmp-rango{font-size:11px;color:var(--text-dim);margin-top:6px;}
+.cmp-lista{list-style:none;margin:10px 0 0;padding:8px 0 0;border-top:1px solid var(--line-soft);font-size:12px;}
+.cmp-lista li{display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:4px 0;}
+.cmp-lista li b{font-family:var(--mono);} .cmp-lista li small{grid-column:1 / 3;color:var(--text-dim);font-size:10.5px;}
+.cmp-lista li.mal span,.cmp-lista li.mal b{color:var(--red);}
+.cmp-umbral{display:block;font-size:11.5px;color:var(--text-dim);margin-top:12px;} .cmp-umbral input{width:56px;display:inline-block;}
 .paso-rombo{display:block;width:26px;height:26px;margin:4px 0 4px 4px;background:var(--orange);transform:rotate(45deg);}
 .mod.encendida .paso-rombo{background:#0c0e12;}
 /* Pie del inicio: el mismo bloque de acero de la pantalla de ingreso */
@@ -5171,25 +5197,47 @@ function comparativoMes(key){
   return {filas, prevK, umbral};
 }
 function renderComparativo(key){
-  const r = comparativoMes(key);
-  const orden = {revisar:0, basico:1, explicado:2, prop:3, nuevo:4, ok:5};
-  const filas = r.filas.slice().sort((a,b)=>orden[a.estado]-orden[b.estado] || Math.abs(b.pct||0)-Math.abs(a.pct||0));
-  const est = {revisar:['⚠ Revisar','var(--red)'], basico:['⚠ Básico','#8a4b00'], explicado:['✓ Explicado por novedades','var(--green)'], prop:['Ingreso / baja','var(--text-dim)'], nuevo:['Nuevo','var(--text-dim)'], ok:['✓','var(--green)']};
-  const nRev = filas.filter(f=>f.estado==='revisar' || f.estado==='basico').length;
-  const cuerpo = filas.map(f=>`<tr>
-    <td class="name">${esc(f.emp.nombre)}<span class="leg">Legajo ${f.emp.legajo}</span></td>
-    <td class="num">${f.prev ? fmt2(f.prev.neto) : '—'}</td><td class="num">${fmt2(f.cur.neto)}</td>
-    <td class="num" style="font-weight:700;color:${f.prev && Math.abs(f.pct) > r.umbral ? (f.estado==='revisar'?'var(--red)':'inherit') : 'inherit'}">${f.prev ? (f.pct>0?'+':'')+(f.pct*100).toFixed(1)+'%' : '—'}</td>
-    <td class="num">${f.prev ? (f.dNeto>0?'+':'')+fmt2(f.dNeto) : '—'}</td>
-    <td style="font-size:11.5px;">${(f.motivos||[]).map(esc).join('<br>')}${f.avisoBasico?`<br><span style="color:#8a4b00">${esc(f.avisoBasico)}</span>`:''}</td>
-    <td style="font-size:11px;color:var(--text-dim);">${f.novTxt.length ? f.novTxt.map(esc).join(' · ') : '—'}</td>
-    <td style="color:${est[f.estado][1]};font-size:11.5px;white-space:nowrap;">${est[f.estado][0]}</td></tr>`).join('');
+  const r = comparativoMes(key), U = (r.umbral*100).toFixed(0);
+  const pct = v => v==null ? '—' : (v>0?'+':'')+(v*100).toFixed(1).replace('.',',')+'%';
+  const med = a => { const v = a.slice().sort((x,y)=>x-y); return v.length ? v[Math.floor(v.length/2)] : null; };
+  const ctrl = r.filas.filter(f=>f.estado==='revisar' || f.estado==='basico').sort((a,b)=>Math.abs(b.pct||0)-Math.abs(a.pct||0));
+  const altas = r.filas.filter(f=>f.estado==='prop' || f.estado==='nuevo');
+  const umbral = `<label class="cmp-umbral">Avisarme si el neto cambia más de <input class="cell" type="number" id="umbralVar" min="1" max="100" step="1" value="${esc((Number(PARAMS.umbralVariacion)||10))}" ${puede('parametros')?'':'disabled'}>% sin novedades que lo expliquen</label>`;
+  const banner = ctrl.length
+    ? `<div class="cmp-banner alerta"><span class="cmp-ico">!</span><div><b>${ctrl.length} ${ctrl.length===1?'persona para controlar':'personas para controlar'}</b><span>Mirá solo estas tarjetas: el resto se explica por novedades, escala o ingresos/bajas.</span></div></div>`
+    : `<div class="cmp-banner ok"><span class="cmp-ico">✓</span><div><b>Nada para controlar</b><span>Todo lo que cambió más del ${U}% se explica por novedades, escala o ingresos/bajas.</span></div></div>`;
+  const tarjetaCtrl = f => `<div class="cmp-card ctrl">
+      <div class="cmp-top"><div><b>${esc(f.emp.nombre)}</b><span class="leg">${esc(f.cur.cat||'')} · leg. ${f.emp.legajo}</span></div><span class="cmp-var ${f.pct<0?'neg':''}">${pct(f.pct)}</span></div>
+      <div class="cmp-neto">${f.prev ? fmt(f.prev.neto)+' → ' : ''}<b>${fmt(f.cur.neto)}</b></div>
+      <div class="cmp-por">${f.estado==='basico' ? esc(f.avisoBasico) : 'Sin novedades que lo expliquen'}</div>
+      ${(f.motivos||[]).length ? `<div class="cmp-mot">${f.motivos.slice(0,3).map(esc).join(' · ')}</div>` : ''}
+      ${f.novTxt.length ? `<div class="cmp-nov">Novedades: ${f.novTxt.slice(0,4).map(esc).join(' · ')}</div>` : ''}
+      <button class="btn ghost cmp-ir" data-leg="${f.emp.legajo}">Ver recibo</button></div>`;
+  // por categoría
+  const cats = new Map();
+  r.filas.forEach(f=>{ const c = f.cur.cat || 'Sin categoría'; if(!cats.has(c)) cats.set(c, []); cats.get(c).push(f); });
+  const tarjCat = [...cats.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([c, fs])=>{
+    const comp = fs.filter(f=>f.prev && f.estado!=='prop' && f.estado!=='nuevo');
+    const mN = med(comp.map(f=>f.pct)), bas = comp.filter(f=>Number(f.prev.basico)&&Number(f.cur.basico)).map(f=>f.cur.basico/f.prev.basico-1), mB = med(bas);
+    const nC = fs.filter(f=>f.estado==='revisar'||f.estado==='basico').length;
+    const lo = comp.length ? Math.min(...comp.map(f=>f.pct)) : null, hi = comp.length ? Math.max(...comp.map(f=>f.pct)) : null;
+    return `<details class="cmp-cat ${nC?'con':''}"><summary>
+        <div class="cmp-top"><b>${esc(c)}</b><span class="chip ${nC?'vencido':'ok'}">${nC ? nC+' a controlar' : 'en orden'}</span></div>
+        <div class="cmp-kpis"><div><span>Personas</span><b>${fs.length}</b></div><div><span>Neto (mediana)</span><b>${pct(mN)}</b></div><div><span>Básico</span><b>${pct(mB)}</b></div></div>
+        ${comp.length > 1 ? `<div class="cmp-rango">de ${pct(lo)} a ${pct(hi)}</div>` : ''}
+      </summary>
+      <ul class="cmp-lista">${fs.sort((a,b)=>(b.pct||0)-(a.pct||0)).map(f=>`<li class="${f.estado==='revisar'||f.estado==='basico'?'mal':''}"><span>${esc(f.emp.nombre)}</span><b>${f.prev ? pct(f.pct) : 'nuevo'}</b><small>${esc((f.motivos||[])[0]||'')}</small></li>`).join('')}</ul></details>`;
+  }).join('');
   return `<section class="param-sec"><h3>Comparativo con ${esc(labelPeriodo(r.prevK))}</h3>
-    <p class="param-nota">${nRev ? `<b style="color:var(--red)">${nRev} persona${nRev===1?'':'s'} para revisar</b>: el neto cambió más del ${(r.umbral*100).toFixed(0)}% sin novedades que lo expliquen, o el básico no se movió como la escala.` : `Sin variaciones raras: todo lo que cambió más del ${(r.umbral*100).toFixed(0)}% se explica por novedades, escala o ingresos / bajas.`}
-      Umbral <input class="cell" type="number" id="umbralVar" min="1" max="100" step="1" value="${esc((Number(PARAMS.umbralVariacion)||10))}" style="width:56px;display:inline-block;" ${puede('parametros')?'':'disabled'}>%</p>
-    <div class="table-scroll" style="max-height:60vh;"><table class="tbl-arch"><thead><tr><th>Persona</th><th class="num">Neto ${esc(labelPeriodo(r.prevK))}</th><th class="num">Neto ${esc(labelPeriodo(key))}</th><th class="num">Var. %</th><th class="num">Var. $</th><th>Qué cambió</th><th>Novedades del mes</th><th>Estado</th></tr></thead><tbody>${cuerpo}</tbody></table></div></section>`;
+    ${banner}
+    ${ctrl.length ? `<div class="cmp-grid">${ctrl.map(tarjetaCtrl).join('')}</div>` : ''}
+    <h4 class="cmp-sub">Por categoría <span>tocá una tarjeta para ver las personas</span></h4>
+    <div class="cmp-grid">${tarjCat}</div>
+    ${altas.length ? `<p class="param-nota" style="margin-top:10px;">Ingresos / bajas / sin recibo el mes anterior (no se comparan): ${altas.map(f=>esc(f.emp.nombre)).join(' · ')}</p>` : ''}
+    ${umbral}</section>`;
 }
 function conectarUmbral(){
+  document.querySelectorAll('#cierreContainer .cmp-ir').forEach(b=>b.onclick = ()=>irAlRecibo(currentKey(), Number(b.dataset.leg)));
   const u = document.getElementById('umbralVar'); if(!u) return;
   u.onchange = ()=>{ const v = Number(u.value); if(!(v>0 && v<=100)){ showToast('Umbral inválido'); return; } PARAMS.umbralVariacion = v; guardarParametros(); renderCierreView(); };
 }
