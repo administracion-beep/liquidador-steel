@@ -2778,25 +2778,47 @@ const Ganancias = (() => {
     '2026-11':[[0,0,5],[1973745.75,98687.29,9],[3947491.49,276324.40,12],[5921237.23,513173.89,15],[8881855.86,957266.69,19],[17763711.72,2644819.30,23],[26645567.59,4687646.15,27],[39968351.38,8284797.77,31],[59952527.08,14479892.24,35]],
     '2026-12':[[0,0,5],[2168491.89,108424.59,9],[4336983.77,303588.86,12],[6505475.65,563807.89,15],[9758213.49,1051718.57,19],[19516426.99,2905779.13,23],[29274640.48,5150168.23,27],[43911960.73,9102244.70,31],[65867941.10,15908598.62,35]]
   };
+  // Recibos anteriores al archivo del sistema que se cobraron en el año (bruto = rem. + no rem.; aportes = jubilación + Ley 19032 + OS + sindicato + FAECYS)
+  const RECIBOS_PREVIOS = {
+    '2025-12|12': {bruto:1473852.65, aportes:217897.45}   // Quiroga Dayana · diciembre 2025, cobrado en enero 2026
+  };
   const COD_APORTES_REAL = ['4010','4020','4050','4051','4170','3594','4210','4264'];
-  const TOPE_MES = 0.35;   // la retención del mes no puede superar el 35% de lo cobrado en el mes (el resto pasa al mes siguiente)
+  const TOPE_MES = 0.35;   // la retención de cada pago no puede superar el 35% de lo cobrado (el resto pasa al pago siguiente)
   const r2 = v => Math.round(v*100)/100;
-  const memo = new Map(); let timer = null;
+  const memo = new Map(); let timer = null; const enCurso = new Set();
   const limpiar = () => memo.clear();
-  const conMemo = (k, f) => { if(memo.has(k)) return memo.get(k); const v = f(); memo.set(k, v); if(!timer) timer = setTimeout(()=>{ memo.clear(); timer = null; }, 0); return v; };
+  const conMemo = (k, f) => { if(memo.has(k)) return memo.get(k); if(enCurso.has(k)) return null; enCurso.add(k);
+    try{ const v = f(); memo.set(k, v); if(!timer) timer = setTimeout(()=>{ memo.clear(); timer = null; }, 0); return v; } finally { enCurso.delete(k); } };
   const cfg = () => PARAMS.ganancias || {};
-  const desde = () => cfg().desde || '2026-11';
+  // "desde" = primer MES DE COBRO con retención (Steel paga a mes vencido: el sueldo de un mes se cobra al mes siguiente)
+  const desde = () => cfg().desde || '2026-12';
   // Cargas de familia informadas por Marita (11/2026). Lo que se cargue en el botón Ganancias manda sobre esto.
   const CARGAS_INICIALES = {'9':{cony:false, hijos:1, pctHijos:100}, '25':{cony:true}};   // 9 Nuñez: 1 hijo al 100%, sin cónyuge · 25 Cutufos: cónyuge
   const persona = leg => Object.assign({}, CARGAS_INICIALES[String(leg)] || {}, ((cfg().personas||{})[leg]) || {});
-  const tieneTablas = p => !!(DED[p] && ESC[p]);
-  function impuesto(p, x){ if(x <= 0) return 0; const e = ESC[p]; let f = e[0]; e.forEach(t=>{ if(x > t[0]) f = t; }); return f[1] + (x - f[0]) * f[2] / 100; }
+  const mesSig = p => { let [a,m] = p.split('-').map(Number); m++; if(m>12){ m=1; a++; } return a+'-'+String(m).padStart(2,'0'); };
+  // Mes en que se COBRA el sueldo de un mes trabajado. Steel paga a mes vencido, también en la época del estudio:
+  // aunque el recibo diga "fecha de pago" el último día del mes, se cobra al mes siguiente (confirmado por Marita, 12/2026).
+  const vencidoDesde = () => cfg().vencidoDesde || '2000-01';
+  const cobroDe = p => p >= vencidoDesde() ? mesSig(p) : p;
+  const mesAnt = p => { let [a,m] = p.split('-').map(Number); m--; if(m<1){ m=12; a--; } return a+'-'+String(m).padStart(2,'0'); };
+  // Tablas del mes de cobro. Si ARCA todavía no publicó las de ese mes, se usa provisoriamente la última tabla anual
+  // conocida (diciembre) prorrateada por mes: así sale una estimación, marcada como provisoria.
+  function tablas(p){
+    if(DED[p] && ESC[p]) return {ded:DED[p], esc:ESC[p], provisoria:false};
+    const ult = Object.keys(DED).filter(k=>/-12$/.test(k) && ESC[k]).sort().pop(); if(!ult || p <= ult) return null;
+    const f = parseInt(p.slice(5,7)) / 12, d = DED[ult], ded = {};
+    Object.keys(d).forEach(k=>{ ded[k] = d[k] * f; });
+    return {ded, esc: ESC[ult].map(t=>[t[0]*f, t[1]*f, t[2]]), provisoria:true, base:ult};
+  }
+  const tieneTablas = p => !!tablas(p);
+  function impuesto(esc, x){ if(x <= 0) return 0; let f = esc[0]; esc.forEach(t=>{ if(x > t[0]) f = t; }); return f[1] + (x - f[0]) * f[2] / 100; }
   function excluido(emp, nov){ return /pasant/i.test(emp.regimen||'') || /pasant/i.test(emp.categoria||'') || (nov && nov.aplicaAportes === false); }
-  // Lo cobrado y los aportes de un mes (sin la retención de ganancias de ese mes)
+  // Sueldo de un mes trabajado: lo cobrado y los aportes (sin la retención de ganancias)
   function base(emp, p){
     return conMemo('b|'+emp.legajo+'|'+p, ()=>{
       if(p < INICIO_SISTEMA){
-        const real = RECIBOS_REALES[p+'|'+emp.legajo]; if(!real) return null;
+        const real = RECIBOS_REALES[p+'|'+emp.legajo];
+        if(!real){ const pr = RECIBOS_PREVIOS[p+'|'+emp.legajo]; return pr ? Object.assign({retenido:0, fijo:true, fuente:'recibo del estudio (cargado a mano)'}, pr) : null; }
         const ap = (real.conceptos||[]).filter(c=>COD_APORTES_REAL.includes(String(c[0]))).reduce((t,c)=>t+(Number(c[2])||0),0);
         return {bruto:(Number(real.rem)||0)+(Number(real.norem)||0), aportes:ap, retenido:0, fijo:true, fuente:'recibo del estudio'};
       }
@@ -2809,64 +2831,62 @@ const Ganancias = (() => {
       return {bruto:c.remunerativoTotal+c.noRemunerativoTotal, aportes:aportesDe(c), retenido:null, fijo:false, fuente:'sistema', excluido: excluido(emp, nov)};
     });
   }
+  // SAC de junio / diciembre (recibo aparte, sin ganancias): se cobra en el mismo mes (30/06 y 18/12)
+  function baseSac(emp, p){
+    if(p < INICIO_SISTEMA || !/-(06|12)$/.test(p) || typeof sacBaseDe !== 'function') return null;   // antes del sistema el SAC viene dentro del recibo real
+    return conMemo('a|'+emp.legajo+'|'+p, ()=>{ const s = sacBaseDe(emp, p); return s ? {bruto:s.sueldoBrutoTotal, aportes:aportesDe(s), retenido:null, fijo:false, fuente:'SAC'} : null; });
+  }
   function aportesDe(c){ return (c.jubilacion||0)+(c.ley19032||0)+(c.obraSocial||0)+(c.aporteAdicionalMJ||0)+(c.sindicato||0)+(c.faecys||0)+(c.aporteExtraordOsecac||0); }
-  function deduccionesPersonales(leg, p){
-    const t = DED[p], q = persona(leg), pct = (q.pctHijos==null ? 100 : Number(q.pctHijos)) / 100;
+  function deduccionesPersonales(leg, t){
+    const q = persona(leg), pct = (q.pctHijos==null ? 100 : Number(q.pctHijos)) / 100;
     let d = t.gni + t.esp2 + (q.cony ? t.cony : 0) + (Number(q.hijos)||0) * t.hijo * pct + (Number(q.hijosInc)||0) * t.hijoInc * pct;
     if(cfg().doceava !== false) d = d * 13 / 12;   // art. 30 c): se suma la doceava parte de a) + b) + c) ap. 2 (el SAC está gravado)
     return d;
   }
-  function generales(leg, p){
+  function generales(leg, cm){
     const q = persona(leg), m = Number(q.dedMensual)||0; if(!m) return 0;
-    const ini = Math.max(1, parseInt(String(q.dedDesde||'').slice(5,7)) || 1), fin = parseInt(p.slice(5,7));
-    return m * Math.max(0, fin - ini + 1);
+    const dd = String(q.dedDesde||''); const ini = dd.slice(0,4) === cm.slice(0,4) ? Math.max(1, parseInt(dd.slice(5,7)) || 1) : 1;
+    return m * Math.max(0, parseInt(cm.slice(5,7)) - ini + 1);
   }
-  // Retención del mes 'key' para la persona. null = no corresponde calcular.
-  function retencion(emp, key){
-    if(cfg().activo === false || key < desde()) return null;
-    return conMemo('r|'+emp.legajo+'|'+key, ()=>{
-      if(!tieneTablas(key)) return {retencion:0, aviso:'Faltan las tablas de ARCA de '+key+': cargalas antes de liquidar Ganancias.'};
-      const anio = key.slice(0,4), mes = parseInt(key.slice(5,7));
-      let bruto=0, aportes=0, retenido=0, info=null; const meses = [];
-      for(let mm=1; mm<=mes; mm++){
-        const p = anio+'-'+String(mm).padStart(2,'0');
-        const b = base(emp, p); if(!b) continue;
-        if(p === key && b.excluido) return null;
-        bruto += b.bruto; aportes += b.aportes;
-        let ret = 0, calc = null;
-        if(p >= desde() && tieneTablas(p)){
-          const gen = generales(emp.legajo, p), pers = deduccionesPersonales(emp.legajo, p);
-          const neta = bruto - aportes - gen, imponible = Math.max(0, neta - pers), imp = impuesto(p, imponible);
-          const tope = b.bruto * TOPE_MES;
-          let r = imp - retenido; const topeado = r > tope;
-          r = Math.max(-retenido, Math.min(r, tope));
-          calc = {bruto:r2(bruto), aportes:r2(aportes), generales:r2(gen), neta:r2(neta), personales:r2(pers), imponible:r2(imponible), impuesto:r2(imp), retenidoAnt:r2(retenido), topeado};
-          ret = (b.fijo && b.retenido!=null) ? b.retenido : r2(r);   // un mes cerrado conserva lo que se retuvo
-        }
-        meses.push({periodo:p, bruto:b.bruto, aportes:b.aportes, fuente:b.fuente, retencion:ret});
-        if(p === key) info = Object.assign({retencion:ret, meses}, calc || {});
-        retenido += ret;
-        // el SAC de junio (recibo aparte, después del sueldo) suma a lo acumulado de los meses siguientes
-        if(p !== key && p >= INICIO_SISTEMA && /-(06|12)$/.test(p) && typeof reciboSacDe === 'function'){
-          const sc = reciboSacDe(emp, p);
-          if(sc){ bruto += sc.sueldoBrutoTotal; aportes += aportesDe(sc); retenido += Number(sc.retencionGanancias)||0; }
+  // Recorre los cobros del año fiscal en orden (en cada mes: primero el sueldo del mes anterior, después el SAC del mes)
+  // y devuelve la retención del cobro pedido. objetivo = {tipo:'S' (sueldo) | 'A' (SAC), periodo: mes trabajado}
+  function calcular(emp, objetivo){
+    if(cfg().activo === false) return null;
+    const cobroObj = objetivo.tipo === 'S' ? cobroDe(objetivo.periodo) : objetivo.periodo;
+    if(cobroObj < desde()) return null;
+    return conMemo('r|'+objetivo.tipo+'|'+emp.legajo+'|'+objetivo.periodo, ()=>{
+      const anio = cobroObj.slice(0,4);
+      let bruto=0, aportes=0, retenido=0; const cobros = [], faltan = [];
+      for(let mm=1; mm<=12; mm++){
+        const cm = anio+'-'+String(mm).padStart(2,'0');
+        const evs = [mesAnt(cm), cm].filter(p => cobroDe(p) === cm).map(p => ({tipo:'S', periodo:p})); if(mm===6 || mm===12) evs.push({tipo:'A', periodo:cm});
+        for(const ev of evs){
+          const esObj = ev.tipo === objetivo.tipo && ev.periodo === objetivo.periodo;
+          const b = ev.tipo === 'S' ? base(emp, ev.periodo) : baseSac(emp, ev.periodo);
+          if(!b){ if(esObj) return null; if(ev.tipo==='S' && ev.periodo < INICIO_SISTEMA) faltan.push(ev.periodo); continue; }
+          if(esObj && b.excluido) return null;
+          bruto += b.bruto; aportes += b.aportes;
+          let ret = 0, calc = null; const t = cm >= desde() ? tablas(cm) : null;
+          if(t){
+            const gen = generales(emp.legajo, cm), pers = deduccionesPersonales(emp.legajo, t.ded);
+            const neta = bruto - aportes - gen, imponible = Math.max(0, neta - pers), imp = impuesto(t.esc, imponible);
+            const tope = b.bruto * TOPE_MES;
+            let r = imp - retenido; const topeado = r > tope;
+            r = Math.max(-retenido, Math.min(r, tope));
+            calc = {cobro:cm, bruto:r2(bruto), aportes:r2(aportes), generales:r2(gen), neta:r2(neta), personales:r2(pers), imponible:r2(imponible), impuesto:r2(imp), retenidoAnt:r2(retenido), topeado, provisoria:t.provisoria};
+            ret = (b.fijo && b.retenido!=null) ? b.retenido : r2(r);   // un mes cerrado conserva lo que se retuvo
+          }
+          cobros.push({cobro:cm, tipo:ev.tipo, periodo:ev.periodo, bruto:b.bruto, aportes:b.aportes, fuente:b.fuente, retencion:ret});
+          if(esObj) return Object.assign({retencion:ret, cobro:cm, anioFiscal:anio, cobros, faltan}, calc || {});
+          retenido += ret;
         }
       }
-      return info;
+      return null;
     });
   }
-  // Retención del recibo de SAC: impuesto sobre lo acumulado + el SAC, menos lo retenido (incluido el sueldo del mes)
-  function retencionSac(emp, key, sac){
-    const r = retencion(emp, key); if(!r || r.neta == null || !sac) return null;
-    const sb = Number(sac.sueldoBrutoTotal)||0, sa = aportesDe(sac);
-    const bruto = r.bruto + sb, aportes = r.aportes + sa;
-    const neta = bruto - aportes - r.generales, imponible = Math.max(0, neta - r.personales), imp = impuesto(key, imponible);
-    const retenido = r.retenidoAnt + (Number(r.retencion)||0);
-    let x = imp - retenido; const tope = sb * TOPE_MES, topeado = x > tope;
-    x = Math.max(-retenido, Math.min(x, tope));
-    return {retencion:r2(x), bruto:r2(bruto), aportes:r2(aportes), generales:r.generales, personales:r.personales, neta:r2(neta), imponible:r2(imponible), impuesto:r2(imp), retenidoAnt:r2(retenido), topeado};
-  }
-  return {retencion, retencionSac, limpiar, tieneTablas, DED, ESC};
+  const retencion = (emp, key) => calcular(emp, {tipo:'S', periodo:key});      // sueldo del mes 'key' (se cobra el mes siguiente)
+  const retencionSac = (emp, key) => calcular(emp, {tipo:'A', periodo:key});   // SAC de junio / diciembre (se cobra en el mes)
+  return {retencion, retencionSac, limpiar, tieneTablas, tablas, DED, ESC, mesSig, cobroDe};
 })();
 // INACAP por persona: 0,5% del básico Maestranza A del mes (tabla de INACAP). Un valor cargado en Parámetros para el mes manda.
 const INACAP_TABLA = {'2026-09':5919.51, '2026-10':6043.37, '2026-11':6167.24, '2026-12':6391.11};
@@ -3713,7 +3733,10 @@ function dibujarReciboPDFNivel(doc, c, f, medir){
   doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text(c.esReciboSac ? 'RECIBO SAC (AGUINALDO)' : 'RECIBO DE SUELDO', W-M, 14, {align:'right'});
   doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text(per, W-M, 18.5, {align:'right'});
   doc.setDrawColor(...LINE); doc.setLineWidth(0.5); doc.line(M, 25, W-M, 25);
-  if(!c.desdeFotografia){ doc.setFontSize(7); doc.setTextColor(200,16,46);
+  const sacCerrado = c.esReciboSac && periodoCerrado(c.anio+'-'+String(c.mesNum).padStart(2,'0'));
+  if(c.esReciboSac && !sacCerrado){ doc.setFontSize(7); doc.setTextColor(200,16,46);
+    doc.text('PRECÁLCULO SAC · '+MESES[c.mesNum-1].toLowerCase()+' abierto, sujeto a cierre', W-M, 22.3, {align:'right'}); doc.setTextColor(...TXT); }
+  else if(!c.desdeFotografia && !c.esReciboSac){ doc.setFontSize(7); doc.setTextColor(200,16,46);
     doc.text(c.simulacion ? 'SIMULACIÓN · reglas sin validar · no es un recibo definitivo' : (c.cierreSinFoto ? 'Recalculado con datos actuales (mes cerrado sin fotografía)' : 'PRELIQUIDACIÓN · mes abierto, sujeto a cierre'), W-M, 22.3, {align:'right'});
     doc.setTextColor(...TXT); }
   // ---- datos ----
@@ -3835,7 +3858,7 @@ function partirSac(c){
   if(!c || !(c.sacRem || c.sacNoRem) || c.esReciboSac || c.esReciboSueldo) return [c];
   try{
     const key = c.anio + '-' + String(c.mesNum).padStart(2,'0');
-    const ent = entradaMotor(c.emp, c.nov, key); ent.params = Object.assign({}, ent.params, {sac:false}); ent.sac = null;
+    const ent = entradaMotor(c.emp, c.nov, key, {sinGanancias:true}); ent.retGanancias = Number(c._ganSue)||0; ent.params = Object.assign({}, ent.params, {sac:false}); ent.sac = null;
     const sinSac = Motor.redondear(Motor.calcularRecibo(ent), ent.params);
     const S = conceptosRecibo(c), S0 = sinSac.lineas;
     const esSac = x => /^SAC\b/.test(x.label);
@@ -3878,13 +3901,25 @@ function reciboFullDe(emp, key){
   if(!esMesSac(key) || PARAMS.sac === false) return null;
   return sacMemo('f|'+emp.legajo+'|'+key, ()=>{
     const nov = (STATE[key]||{})[emp.legajo]; if(!nov) return null;
-    const ent = entradaMotor(emp, sacNov(emp, nov, key), key); ent.conSac = true; ent.sac = sacEntrada(emp, key);
-    let full = Motor.redondear(Motor.calcularRecibo(ent), ent.params);
-    if(!(full.sacRem || full.sacNoRem)) return null;
-    const p0 = partirSac(full); const g = p0.length > 1 ? Ganancias.retencionSac(emp, key, p0[1]) : null;   // Ganancias del SAC: sobre lo acumulado + el SAC
-    if(g && g.retencion){ ent.retGanancias = (Number(ent.retGanancias)||0) + g.retencion; full = Motor.redondear(Motor.calcularRecibo(ent), ent.params); }
-    full.ganSacInfo = g || null;
+    if(!sacBaseDe(emp, key)) return null;
+    // Ganancias por mes de cobro: el SAC se cobra en el mes (18/12) y el sueldo del mes al mes siguiente; cada uno con su retención
+    const gS = Ganancias.retencion(emp, key), gA = Ganancias.retencionSac(emp, key);
+    const ent = entradaMotor(emp, sacNov(emp, nov, key), key, {sinGanancias:true}); ent.conSac = true; ent.sac = sacEntrada(emp, key);
+    ent.retGanancias = (gS ? gS.retencion : 0) + (gA ? gA.retencion : 0); ent.ganInfo = gS;
+    const full = Motor.redondear(Motor.calcularRecibo(ent), ent.params);
+    full._ganSue = gS ? gS.retencion : 0; full.ganSacInfo = gA || null;
     return full;
+  });
+}
+// SAC sin ganancias (para el cálculo de ganancias, sin depender de las retenciones)
+function sacBaseDe(emp, key){
+  if(!esMesSac(key) || PARAMS.sac === false) return null;
+  return sacMemo('b|'+emp.legajo+'|'+key, ()=>{
+    const nov = (STATE[key]||{})[emp.legajo]; if(!nov) return null;
+    const ent = entradaMotor(emp, sacNov(emp, nov, key), key, {sinGanancias:true}); ent.conSac = true; ent.sac = sacEntrada(emp, key);
+    const full = Motor.redondear(Motor.calcularRecibo(ent), ent.params);
+    if(!(full.sacRem || full.sacNoRem)) return null;
+    const p = partirSac(full); return p.length > 1 ? p[1] : null;
   });
 }
 function reciboSacDe(emp, key){
@@ -6222,9 +6257,13 @@ function abrirGanancias(){
     .filter(x=>x.c && !(/pasant/i.test(x.e.regimen||'') || /pasant/i.test(x.e.categoria||'') || (x.c.nov && x.c.nov.aplicaAportes===false)))
     .sort((a,b)=>((b.g&&b.g.imponible)||0)-((a.g&&a.g.imponible)||0) || ((b.g&&b.g.neta)||0)-((a.g&&a.g.neta)||0));
   const q = leg => Object.assign({}, ({'9':{cony:false, hijos:1, pctHijos:100}, '25':{cony:true}})[String(leg)] || {}, ((G.personas||{})[leg]) || {});
-  const activo = G.activo !== false, desdeG = G.desde || '2026-11';
-  const aviso = !activo ? 'El cálculo está <b>desactivado</b>.' : (key < desdeG ? `La retención empieza en <b>${esc(labelPeriodo(desdeG))}</b>. Cambiá el mes arriba o el “desde”.` : (!Ganancias.tieneTablas(key) ? `<span style="color:var(--red)">Faltan las tablas de ARCA de ${esc(labelPeriodo(key))}.</span>` : ''));
+  const activo = G.activo !== false, desdeG = G.desde || '2026-12';
+  const cobro = Ganancias.cobroDe(key), tb = Ganancias.tablas(cobro);
+  const aviso = !activo ? 'El cálculo está <b>desactivado</b>.' : (cobro < desdeG ? `El sueldo de ${esc(labelPeriodo(key))} se cobra en ${esc(labelPeriodo(cobro))}: la retención empieza con lo cobrado en <b>${esc(labelPeriodo(desdeG))}</b>.`
+    : (!tb ? `<span style="color:var(--red)">Faltan las tablas de ARCA de ${esc(labelPeriodo(cobro))}.</span>` : (tb.provisoria ? `<span style="color:#8a4b00">⚠ ARCA todavía no publicó las tablas de ${esc(labelPeriodo(cobro))}: se estima con las de ${esc(labelPeriodo(tb.base))} prorrateadas. Recalculá cuando salgan.</span>` : '')));
   const tot = filas.reduce((t,x)=>t+((x.g&&x.g.retencion)||0),0);
+  const faltanG = [...new Set(filas.flatMap(x=>(x.g&&x.g.faltan)||[]))].sort();
+  const avisoFalt = faltanG.length ? `<div class="foot-note" style="border-color:var(--orange);margin-bottom:10px;font-size:12px;">⚠ No hay recibo cargado de <b>${faltanG.map(p=>esc(labelPeriodo(p))).join(', ')}</b>, que se cobró en el año y suma a Ganancias. Sin él la ganancia del año queda más baja. Cargalo en Archivo (recibos reales) para que el cálculo sea completo.</div>` : '';
   const cuerpo = filas.map(({e,g})=>{ const p = q(e.legajo); const dis = editable ? '' : 'disabled';
     const ret = g ? g.retencion : 0;
     return `<tr><td class="name">${esc(e.nombre)}<span class="leg">Legajo ${e.legajo}</span></td>
@@ -6235,14 +6274,14 @@ function abrirGanancias(){
       <td class="num">${g&&g.imponible!=null?fmt2(g.imponible):'—'}</td><td class="num">${g&&g.impuesto!=null?fmt2(g.impuesto):'—'}</td>
       <td class="num">${g&&g.retenidoAnt!=null?fmt2(g.retenidoAnt):'—'}</td>
       <td class="num" style="font-weight:700;${ret>0?'color:var(--orange-dim);':''}">${fmt2(ret)}${g&&g.topeado?' <span title="Llegó al tope del 35% del mes: el resto se retiene el mes siguiente">⚠</span>':''}</td></tr>`; }).join('');
-  const html = `
-    <div class="foot-note" style="margin-bottom:10px;font-size:12px;">Retención = impuesto sobre la ganancia neta <b>acumulada desde enero</b> (enero a septiembre con los recibos del estudio) menos lo ya retenido. Tablas ARCA julio–diciembre 2026. Cargá lo que cada persona declara en <b>SIRADIG</b> (F.572 web): cónyuge, hijos y el total mensual de otras deducciones (alquiler, prepaga, seguros, servicio doméstico, etc., ya con sus topes). ${aviso}</div>
+  const html = avisoFalt + `
+    <div class="foot-note" style="margin-bottom:10px;font-size:12px;">Ganancias va por <b>mes de cobro</b> (criterio de lo percibido): Steel paga a mes vencido: el sueldo de cada mes se cobra al mes siguiente y cuenta para el año en que se cobra (el de diciembre 2025 va a 2026); el SAC cuenta en el mes en que se paga (30/06 y 18/12). Retención = impuesto sobre lo <b>cobrado en el año</b> menos lo ya retenido. Tablas ARCA julio–diciembre 2026. Cargá lo que cada persona declara en <b>SIRADIG</b> (F.572 web): cónyuge, hijos y el total mensual de otras deducciones (alquiler, prepaga, seguros, servicio doméstico, etc., ya con sus topes). ${aviso}</div>
     <div class="param-grid" style="margin-bottom:10px;">
       <label><input type="checkbox" id="ganActivo" ${activo?'checked':''} ${adm?'':'disabled'}> Calcular retención</label>
-      <label>desde (AAAA-MM) <input class="cell txt" id="ganDesde" style="width:90px" value="${esc(desdeG)}" ${adm?'':'disabled'}></label>
+      <label title="Primer mes de COBRO con retención. Steel paga a mes vencido: el sueldo de un mes se cobra al mes siguiente y va a Ganancias del año en que se cobra.">desde, mes de cobro (AAAA-MM) <input class="cell txt" id="ganDesde" style="width:90px" value="${esc(desdeG)}" ${adm?'':'disabled'}></label>
       <label title="Art. 30 c): para relación de dependencia la deducción se incrementa en la doceava parte de a) + b) + c) ap. 2"><input type="checkbox" id="ganDoceava" ${G.doceava!==false?'checked':''} ${adm?'':'disabled'}> Sumar doceava parte (SAC)</label>
     </div>
-    <div class="table-scroll" style="max-height:55vh"><table class="tbl-arch"><thead><tr><th>Persona</th><th>Cónyuge</th><th>Hijos</th><th class="num">Otras ded. por mes</th><th class="num">Ganancia neta acum.</th><th class="num">Deducciones acum.</th><th class="num">Imponible</th><th class="num">Impuesto acum.</th><th class="num">Retenido antes</th><th class="num">Retención ${esc(labelPeriodo(key))}</th></tr></thead>
+    <div class="table-scroll" style="max-height:55vh"><table class="tbl-arch"><thead><tr><th>Persona</th><th>Cónyuge</th><th>Hijos</th><th class="num">Otras ded. por mes</th><th class="num">Ganancia neta acum.</th><th class="num">Deducciones acum.</th><th class="num">Imponible</th><th class="num">Impuesto acum.</th><th class="num">Retenido antes</th><th class="num">Retención sueldo ${esc(labelPeriodo(key))}<br><span style="font-weight:400;font-size:10px;">(se cobra en ${esc(labelPeriodo(cobro))})</span></th></tr></thead>
     <tbody>${cuerpo}<tr style="font-weight:700;background:var(--panel2);"><td colspan="9">TOTAL A RETENER Y DEPOSITAR</td><td class="num">${fmt2(tot)}</td></tr></tbody></table></div>
     <p style="font-size:11px;color:var(--text-dim);margin-top:8px;">La retención va en el recibo con el código 4400 (ARCA 810008): subí el concepto una vez desde Libro de Sueldos → “Conceptos nuevos”. Lo retenido se deposita como agente de retención (lo confirma el estudio). La liquidación anual o final no está incluida.</p>`;
   const ov = abrirDialogo('Ganancias 4ª categoría · '+labelPeriodo(key), html);
