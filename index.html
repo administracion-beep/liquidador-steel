@@ -509,7 +509,6 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
     <button class="tab" data-tab="lsd"><span class="num">5</span> F.931</button>
     <button class="tab" data-tab="boletas"><span class="num">6</span> Boletas</button>
     <button class="tab" data-tab="archivo"><span class="num">7</span> Archivo</button>
-    <button class="tab" data-tab="venc" style="display:none">Vencimientos</button>
     <button class="tab" data-tab="reportes">Reportes</button>
     <button class="tab" data-tab="f931" style="display:none">F.931 (detalle)</button>
     <button class="tab" data-tab="param">Parámetros</button>
@@ -700,7 +699,7 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
     <div id="vencCont"></div>
   </div>
   <div id="view-reportes" style="display:none">
-    <div class="section-head"><div><h2>Reportes del año</h2><p>Del año elegido arriba. Cada reporte se baja a Excel con filtros.</p></div>
+    <div class="section-head"><div><h2>Reportes del año</h2><p>Del año elegido arriba. El botón baja este reporte; todos juntos están en Archivo → Excel del año.</p></div>
       <div class="actions" id="repTabs"><button class="btn ghost" data-rep="aus">Horas extra y ausencias</button><button class="btn ghost" data-rep="931">Conciliación F.931</button><button class="btn ghost" data-rep="evo">Evolución de sueldos</button><button class="btn primary" id="repXlsx">⬇ Excel</button></div></div>
     <div id="repCont"></div>
   </div>
@@ -796,13 +795,13 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
         <select class="cell" id="selArchivo" style="min-width:230px;text-align:left;">
           <option value="sueldos">Liquidaciones (todos los meses)</option>
           <option value="concil">Conciliación: recibos reales vs sistema</option>
-          <option value="f931">931 mensual (real y paritarias)</option>
+          <option value="f931">931 mensual (neto y paritarias)</option>
           <option value="gastos">Gastos RRHH</option>
           <option value="cierres">Meses cerrados</option>
           <option value="auditoria">Auditoría (administración)</option>
         </select>
         <select class="cell" id="selArchivoPeriodo" style="min-width:150px;text-align:left;"></select>
-        <button class="btn primary" id="btnExcelAnual" title="Todas las liquidaciones del año elegido arriba, con filtros: detalle, por persona, por mes y por categoría">⬇ Excel del año</button>
+        <button class="btn primary" id="btnExcelAnual" title="Todo el año en un archivo con filtros: detalle, por persona, por mes, por categoría, horas y ausencias, conciliación F.931 y evolución de sueldos">⬇ Excel del año</button>
       </div>
     </div>
     <div id="archivoContainer"></div>
@@ -935,7 +934,6 @@ body[data-rol="consulta"] .solo-edicion{display:none !important;}
         <button class="btn ghost solo-edicion" id="btnLsdPerfiles" title="Lee el TXT de una liquidación bajado de ARCA">📥 Importar perfiles (TXT de ARCA)</button>
         <input type="file" id="fileLsdPerfiles" accept=".txt,text/plain" style="display:none">
         <button class="btn ghost" id="btnLsdConceptos">🧾 Conceptos nuevos</button>
-        <button class="btn ghost" id="btnLsdAuditar" title="Revisa que cada código que va al Libro de Sueldos ya exista en ARCA">🔍 Auditar códigos</button>
         <button class="btn primary" id="btnLsdTxt">⬇ Descargar TXT para ARCA</button>
       </div>
     </div>
@@ -5105,6 +5103,10 @@ function revisionCierre(key){
   if(!personas.length) errores.push({quien:'Período', txt:'No hay personas para liquidar'});
   try{ comparativoMes(key).filas.filter(f=>f.estado==='revisar' || f.estado==='basico').forEach(f=>advertencias.push({quien:f.emp.nombre,
     txt: f.estado==='revisar' ? `Neto ${(f.pct>0?'+':'')+(f.pct*100).toFixed(1)}% contra el mes anterior sin novedades que lo expliquen (${(f.motivos||[]).join(', ')})` : f.avisoBasico})); }catch(e){ console.warn('comparativo', e); }
+  try{ const au = auditarCodigos(key);
+    au.filas.filter(f=>f.nivel==='err' || !f.secOk).forEach(f=>advertencias.push({quien:'Códigos ARCA', txt:`${f.u.cod} ${[...f.u.labels][0]||''}: ${f.secOk ? f.estado : 'el código es de '+au.nomSec[au.secDe(f.u.cod)].toLowerCase()+' y se informa como '+au.nomSec[f.u.sec].toLowerCase()}`, audit:true}));
+    au.filas.filter(f=>f.nivel==='av' && f.secOk).forEach(f=>advertencias.push({quien:'Códigos ARCA', txt:`${f.u.cod} ${[...f.u.labels][0]||''}: concepto nuevo, subilo a ARCA antes del TXT (F.931 → Conceptos nuevos)`, audit:true}));
+  }catch(e){ console.warn('auditoría de códigos', e); }
   const nrHoy = ((GLOBAL[key]||{}).noRemunerativos||[]).length, nrAnt = ((GLOBAL[mesAnterior(key)]||{}).noRemunerativos||[]).length;
   if(!nrHoy && nrAnt) advertencias.push({quien:'No remunerativos', txt:`${labelPeriodo(key)} no tiene sumas no remunerativas cargadas y ${labelPeriodo(mesAnterior(key))} tenía ${nrAnt}. Revisá en Preliquidación (botón "Copiar del mes anterior").`});
   const t = k => personas.reduce((s,c)=>s + c.cent[k], 0);
@@ -5216,7 +5218,7 @@ function renderCierreView(){
     </section>
     ${renderComparativo(key)}
     <section class="param-sec"><h3>⛔ Errores que bloquean el cierre (${r.errores.length})</h3>${lista(r.errores, 'err', 'Ninguno.')}</section>
-    <section class="param-sec"><h3>⚠ Advertencias (${r.advertencias.length})</h3>${lista(r.advertencias, 'warn', 'Ninguna.')}
+    <section class="param-sec"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">⚠ Advertencias (${r.advertencias.length})<button class="btn ghost" id="btnCierreAuditar" type="button" title="Revisa que cada código que va al Libro de Sueldos ya exista en ARCA">🔍 Auditoría de códigos ARCA</button></h3>${lista(r.advertencias, 'warn', 'Ninguna.')}
       ${r.advertencias.length ? `<label class="lbl-bloque">Justificación de las advertencias (queda guardada en el cierre)<textarea id="cierreJustif" rows="2" class="cell txt" placeholder="Ej.: variaciones por vacaciones; régimen confirmado con el estudio"></textarea></label>` : ''}
     </section>
     <section class="param-sec"><h3>Cerrar</h3>
@@ -5225,6 +5227,7 @@ function renderCierreView(){
       <span id="cierreMsg" class="param-nota" role="status" aria-live="polite"></span>
     </section>`;
   conectarUmbral();
+  document.getElementById('btnCierreAuditar').onclick = abrirAuditoriaCodigos;
   const ir = document.getElementById('irReglas'); if(ir) ir.onclick = e => { e.preventDefault(); irA('param'); setTimeout(()=>{ const s = document.getElementById('secReglas'); if(s) s.scrollIntoView(); }, 50); };
   document.getElementById('btnConfirmarCierre').onclick = ()=>{
     const j = document.getElementById('cierreJustif');
@@ -5408,6 +5411,11 @@ document.getElementById('btnExcelAnual').addEventListener('click', ()=>{
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws1, 'Detalle'); XLSX.utils.book_append_sheet(wb, ws2, 'Por persona');
   XLSX.utils.book_append_sheet(wb, ws3, 'Por mes'); XLSX.utils.book_append_sheet(wb, ws4, 'Por categoría');
+  [hojasAusencias, hojasConciliacion, hojasEvolucion].forEach(fn=>{ try{ fn(anio).forEach(([titulo, heads, rows])=>{
+    const ws = XLSX.utils.aoa_to_sheet([heads, ...rows.map(r=>r.map(v=>typeof v==='number' ? Math.round(v*100)/100 : Respaldo.celda(v==null?'':v)))]);
+    ws['!autofilter'] = {ref: XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:rows.length, c:heads.length-1}})};
+    ws['!cols'] = heads.map((h,i)=>({wch: i===1 ? 30 : Math.max(10, String(h).length+2)}));
+    XLSX.utils.book_append_sheet(wb, ws, titulo.slice(0,31)); }); }catch(e){ console.warn('hoja de reporte', e); } });
   const abiertos = [...gm.keys()].filter(p=>p >= INICIO_SISTEMA && !periodoCerrado(p));
   XLSX.writeFile(wb, 'Sueldos-'+anio+(abiertos.length ? '-con-meses-abiertos' : '')+'.xlsx');
   showToast('Excel de '+anio+' descargado ✓ ('+filas.length+' recibos)');
@@ -5507,12 +5515,13 @@ function archivoF931(cont){
     const p = '2026-'+String(m).padStart(2,'0'); const r = F931REAL[p] || {};
     filas.push(`<tr data-p="${p}"><td><b>${MESES[m-1]}</b></td>
       <td><input class="cell" data-c="sueldo_neto" type="number" step="0.01" value="${r.sueldo_neto??''}"></td>
-      <td><input class="cell" data-c="f931_real" type="number" step="0.01" value="${r.f931_real??''}"></td>
+      <td class="num" title="Se carga en Reportes → Conciliación F.931">${r.f931_real!=null && r.f931_real!=='' ? fmt2(r.f931_real) : '<span style="color:var(--text-dim)">—</span>'}</td>
       <td><input class="cell txt" data-c="paritaria" value="${esc(r.paritaria)}"></td>
       <td><input class="cell txt" data-c="observacion" value="${esc(r.observacion)}" style="min-width:320px;"></td></tr>`);
   }
-  cont.innerHTML = `<div class="foot-note" style="margin-bottom:12px;">Cargá acá el 931 real de cada mes (el que presentó la contadora) y la paritaria aplicada: el módulo "Cálculo 931" lo usa para comparar contra la estimación.</div>
+  cont.innerHTML = `<div class="foot-note" style="margin-bottom:12px;">Sueldo neto, paritaria y observaciones de cada mes. El 931 presentado se carga en <a href="#" id="irConcil931">Reportes → Conciliación F.931</a>, donde se compara con el estimado.</div>
   <div class="table-scroll"><table class="tbl-arch"><thead><tr><th>Mes</th><th class="num">Sueldo neto</th><th class="num">931 real</th><th>Paritaria</th><th>Observación</th></tr></thead><tbody>${filas.join('')}</tbody></table></div>`;
+  const ir = cont.querySelector('#irConcil931'); if(ir) ir.onclick = ev=>{ ev.preventDefault(); REP_TAB = '931'; irA('reportes'); };
   cont.querySelectorAll('tr[data-p]').forEach(tr=>{
     tr.querySelectorAll('input').forEach(inp=>inp.addEventListener('change', async ()=>{
       const p = tr.dataset.p; const prev = F931REAL[p] || {periodo:p};
@@ -6548,7 +6557,7 @@ function auditarCodigos(key){
   });
   return {filas, mesesEstudio: new Set(Object.keys(RECIBOS_REALES).map(k=>k.split('|')[0])).size, nomSec, secDe};
 }
-document.getElementById('btnLsdAuditar').addEventListener('click', ()=>{
+function abrirAuditoriaCodigos(){
   const key = currentKey(); const r = auditarCodigos(key);
   const col = {ok:'var(--green)', av:'#8a4b00', err:'var(--red)'}, ico = {ok:'✓', av:'⚠', err:'✕'};
   const nErr = r.filas.filter(f=>f.nivel==='err' || !f.secOk).length, nAv = r.filas.filter(f=>f.nivel==='av').length;
@@ -6564,7 +6573,7 @@ document.getElementById('btnLsdAuditar').addEventListener('click', ()=>{
   abrirDialogo('Auditoría de códigos · ' + labelPeriodo(key), cab + `
     <div class="table-scroll" style="max-height:60vh;"><table class="tbl-arch"><thead><tr><th>Código</th><th>Concepto en el liquidador</th><th>Tipo</th><th class="num">Personas</th><th class="num">Importe</th><th>Cómo lo llamaba el estudio</th><th>Estado</th></tr></thead><tbody>${filas}</tbody></table></div>
     <p style="font-size:11px;color:var(--text-dim);margin-top:8px;">Se compara con los ${r.mesesEstudio} meses de recibos del estudio cargados (ya presentados en ARCA). Revisá también que la descripción del estudio coincida con el concepto: si un código se usa para otra cosa, ARCA lo va a tomar con la configuración de aportes de ese concepto.${esMesSac(key)?' Incluye el SAC.':''}</p>`);
-});
+}
 
 // ===================== Vista SAC =====================
 function sacSemestreKey(){ const [y,m] = currentKey().split('-').map(Number); return y + '-' + (m<=6 ? '06' : '12'); }
@@ -6701,6 +6710,7 @@ function bajarExcel(nombre, hojas){
   XLSX.writeFile(wb, nombre); showToast('Excel descargado ✓');
 }
 
+const fN = n => Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:0});
 // ---- Gráficos SVG simples (sin librerías) ----
 const COLS_G = {naranja:'#F2600C', negro:'#1c1c1a', gris:'#9c9a90', verde:'#2a9660', rojo:'#C8102E', ocre:'#b8842a', azul:'#4e79a7', violeta:'#8b5cf6'};
 const fmtK = v => { const a = Math.abs(v); return a >= 1e6 ? (v/1e6).toFixed(a>=1e7?0:1).replace('.',',')+' M' : a >= 1e3 ? Math.round(v/1e3)+' k' : String(Math.round(v)); };
@@ -6795,10 +6805,10 @@ function dashAusencias(anio){
   const topAus = L.map(t=>({t, v:t.enf+t.otra+t.falta+t.susp})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,10)
     .map(({t,v})=>({label:t.emp.nombre, v, txt:v+' d'+(t.falta||t.susp?' · '+(t.falta+t.susp)+' sin justif./susp.':''), tip:`enfermedad ${t.enf} · otras ${t.otra} · faltas ${t.falta} · suspensión ${t.susp}`, color: (t.falta+t.susp) > t.v/2 ? COLS_G.rojo : COLS_G.ocre}));
   return `<div class="cards">
-      ${kpiG('Horas extra del año', fmt(hs)+' hs', '$'+fmt(hsP)+(rem?` · ${(hsP/rem*100).toFixed(1).replace('.',',')}% del remunerativo`:''))}
-      ${kpiG('Días de vacaciones', fmt(sum('vac')), L.filter(t=>t.vac).length+' personas')}
-      ${kpiG('Ausencias (sin vacaciones)', fmt(aus)+' días', personasProm ? (aus/personasProm).toFixed(1).replace('.',',')+' días por persona en el año' : '')}
-      ${kpiG('Enfermedad / accidente', fmt(sum('enf'))+' días', 'faltas '+fmt(sum('falta'))+' · suspensiones '+fmt(sum('susp')))}
+      ${kpiG('Horas extra del año', fN(hs)+' hs', fmt(hsP)+(rem?` · ${(hsP/rem*100).toFixed(1).replace('.',',')}% del remunerativo`:''))}
+      ${kpiG('Días de vacaciones', fN(sum('vac')), L.filter(t=>t.vac).length+' personas')}
+      ${kpiG('Ausencias (sin vacaciones)', fN(aus)+' días', personasProm ? (aus/personasProm).toFixed(1).replace('.',',')+' días por persona en el año' : '')}
+      ${kpiG('Enfermedad / accidente', fN(sum('enf'))+' días', 'faltas '+fN(sum('falta'))+' · suspensiones '+fN(sum('susp')))}
     </div>
     <div class="g-grid">
       ${panelG('Horas extra por mes', svgBarras(labels, [{name:'$ horas extra', values:M.map(x=>x.hsPesos), color:COLS_G.naranja}], {fmtTip:v=>'$'+fmt2(v)}), 'en pesos')}
@@ -6848,7 +6858,7 @@ function dashConciliacion(anio){
         <td class="num">${x.est ? fmt2(x.est.total) : '—'}</td>
         <td><input class="cell" type="number" step="0.01" data-p931="${x.p}" value="${x.real ?? ''}" placeholder="cargar" style="width:130px;" ${edit?'':'disabled'}></td>
         <td class="num" style="${mal?'color:var(--red);font-weight:700;':''}">${dif != null ? fmt2(dif) : ''}</td></tr>`; }).join('')}</tbody></table>
-    <p class="param-nota" style="margin-top:6px;">El presentado se guarda solo al salir del casillero (es el mismo dato de Archivo → "931 mensual"). En rojo, diferencias de más de $1.000 o del 0,5%.</p>`;
+    <p class="param-nota" style="margin-top:6px;">El presentado se guarda solo al salir del casillero (es el único lugar donde se carga; Archivo lo muestra). En rojo, diferencias de más de $1.000 o del 0,5%.</p>`;
   const labels = M.map(x=>nmMesCorto(x.m));
   const der = panelG('F.931 por mes', svgBarras(labels, [{name:'Presentado', values:M.map(x=>x.real), color:COLS_G.negro}, {name:'Estimado (sin presentar)', values:M.map(x=>x.real==null && x.est ? x.est.total : null), color:COLS_G.naranja, patron:true}],
       {fmtTip:v=>'$'+fmt2(v), lineas:[{name:'Masa remunerativa', values:M.map(x=>x.masa||null), color:COLS_G.gris, dash:true}]}), 'presentado vs estimado y masa salarial')
@@ -6874,10 +6884,11 @@ function datosEvolucion(anio){
     const emps = real ? Object.keys(RECIBOS_REALES).filter(k=>k.startsWith(p+'|')).map(k=>EMPLOYEES.find(e=>e.legajo===Number(k.split('|')[1]))).filter(Boolean) : empleadosDelPeriodo(p);
     emps.forEach(emp=>{ const f = preliqFila(p, emp, real ? 'real' : 'sistema'); if(!f || f.ingMes || f.bajaMes) return;
       const nov = (STATE[p]||{})[emp.legajo]; const jor = Motor.jornadaDe(emp, nov) || 1;
+      // neto comparable: neto + adelantos, compras, ajustes y retención por alimentos
       // básico de la categoría: el básico del recibo llevado a jornada completa (la media jornada cobra la mitad de la misma categoría)
       const bc = (Number(f.basicoMes || f.basico)||0) / jor;
       const reg = Motor.regimenDe(emp, null).regimen;
-      const s = serie.get(emp.legajo) || {emp, reg, puntos:[]}; s.puntos.push({p, m, basico:bc, neto:Number(f.neto)||0, cat:f.cat||'', jor}); serie.set(emp.legajo, s); });
+      const s = serie.get(emp.legajo) || {emp, reg, puntos:[]}; s.puntos.push({p, m, basico:bc, neto:(Number(f.neto)||0) + (Number(f.otrosDesc)||0) + (Number(f.alim)||0), cat:f.cat||'', jor}); serie.set(emp.legajo, s); });
   });
   return {meses, serie:[...serie.values()]};
 }
@@ -6936,12 +6947,23 @@ function dashEvolucion(anio){
       ${panelG('Evolución del básico (base 100 = '+labelPeriodo(EVO_F.desde)+')', svgLineas(labels, lineas, {fmt:v=>v.toFixed(0)}), 'básico de categoría a jornada completa')}
       ${panelG('Por categoría', tablaHTML(['Categoría','Personas','Básico inicial','Básico final','Aumento','vs paritaria (pp)','vs inflación (pp)'], catRows, {texto:[0,1,4,5,6]}), 'mediana del básico de la categoría')}
     </div>
-    <div class="g-panel" style="margin-top:12px;"><div class="g-tit">Por persona<span>en rojo, quienes quedaron por debajo de la inflación</span></div>
-      ${tablaHTML(['Legajo','Nombre','Régimen','Categoría','Básico inicial','Básico final','Aumento básico','vs paritaria (pp)','vs inflación (pp)','Neto inicial','Neto final','Aumento neto'], perRows, {texto:[0,1,2,3,6,7,8,11]})}</div>
+    <div class="g-panel" style="margin-top:12px;"><div class="g-tit">Por persona<span>en rojo, quienes quedaron por debajo de la inflación · el neto comparable suma adelantos, compras y retención por alimentos</span></div>
+      ${tablaHTML(['Legajo','Nombre','Régimen','Categoría','Básico inicial','Básico final','Aumento básico','vs paritaria (pp)','vs inflación (pp)','Neto comparable inicial','Neto comparable final','Aumento neto'], perRows, {texto:[0,1,2,3,6,7,8,11]})}</div>
     <details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:600;">IPC mensual del INDEC (${esc(anio)})</summary>
       <p class="param-nota" style="margin:6px 0;">Cargado del INDEC hasta noviembre 2026. El INDEC publica cada mes a mediados del mes siguiente (el de diciembre, a mediados de enero): cargalo acá cuando salga. Lo que escribas reemplaza el valor de fábrica.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">${ipcMeses.map(p=>`<label style="font-size:11.5px;display:flex;flex-direction:column;gap:2px;">${nmMesCorto(parseInt(p.slice(5)))}<input class="cell" type="number" step="0.1" data-ipc="${p}" value="${ipcMes(p) ?? ''}" placeholder="—" style="width:64px;" ${editIpc?'':'disabled'}></label>`).join('')}</div></details>`;
 }
+
+// Hojas de cada reporte: se bajan desde el reporte o todas juntas en el "Excel del año"
+function hojasAusencias(anio){ const d = datosAusencias(anio); return [['Horas y ausencias', d.heads, [...d.rows, d.tot]], ['Horas y ausencias por mes', d.hDet, d.detalle]]; }
+function hojasConciliacion(anio){ const M = datosConciliacion(anio);
+  return [['Conciliación F.931', ['Período','Origen','301 Aportes S.S.','302 Aportes O.S.','351 Contrib. S.S.','352 Contrib. O.S.','312 L.R.T.','028 S.C.V.O.','FAL','Total estimado','Presentado','Diferencia','Var. F.931','Var. masa','Personas','Masa remunerativa','Por qué'],
+          M.map(x=>{ const T = x.est ? x.est.T : null; return [x.p, x.sis?(x.cerrado?'Sistema · cerrado':'Sistema · abierto'):'Estudio', T?T.aportesSS:'', T?T.aportesOS:'', x.est?x.est.contribSSaPagar:'', T?T.contribOS:'', T?T.art:'', T?T.scv:'', T?(T.fal||0):'', x.est?x.est.total:'', x.real??'', x.est && x.real!=null ? x.est.total-x.real : '', x.var==null?'':(x.var*100).toFixed(2)+'%', x.varMasa==null?'':(x.varMasa*100).toFixed(2)+'%', x.personas, x.masa, x.motivos.join(' · ')]; })]]; }
+function hojasEvolucion(anio){ const D = datosEvolucion(anio); if(!D) return [];
+  const ps = D.meses.map(x=>x.p);
+  return [['Evolución del básico', ['Legajo','Nombre','Régimen','Categoría', ...ps], D.serie.map(s=>[String(s.emp.legajo), s.emp.nombre, s.reg, (s.puntos[s.puntos.length-1]||{}).cat||'', ...ps.map(p=>{ const q = s.puntos.find(y=>y.p===p); return q ? q.basico : ''; })])],
+          ['Evolución neto comparable', ['Legajo','Nombre', ...ps], D.serie.map(s=>[String(s.emp.legajo), s.emp.nombre, ...ps.map(p=>{ const q = s.puntos.find(y=>y.p===p); return q ? q.neto : ''; })])],
+          ['IPC INDEC', ['Mes','IPC mensual %'], ps.map(p=>[p, ipcMes(p) ?? ''])]]; }
 
 let REP_TAB = 'aus';
 function renderReportes(){
@@ -6950,7 +6972,7 @@ function renderReportes(){
   try{
     if(REP_TAB==='aus'){
       cont.innerHTML = dashAusencias(anio);
-      document.getElementById('repXlsx').onclick = ()=>{ const d = datosAusencias(anio); bajarExcel('Horas-y-ausencias-'+anio+'.xlsx', [['Por persona', d.heads, [...d.rows, d.tot]], ['Por mes', d.hDet, d.detalle]]); };
+      document.getElementById('repXlsx').onclick = ()=>bajarExcel('Horas-y-ausencias-'+anio+'.xlsx', hojasAusencias(anio));
     } else if(REP_TAB==='931'){
       cont.innerHTML = dashConciliacion(anio);
       cont.querySelectorAll('[data-p931]').forEach(inp=>inp.addEventListener('change', async ()=>{
@@ -6958,19 +6980,13 @@ function renderReportes(){
         const row = {periodo:p, sueldo_neto:prev.sueldo_neto??null, f931_real: v==='' ? null : Number(v), paritaria:prev.paritaria??null, observacion:prev.observacion??null, detalle:prev.detalle??null};
         if(await dbUpsert('f931_mensual', [row], 'periodo')){ F931REAL[p] = row; showToast('F.931 presentado de '+labelPeriodo(p)+' guardado ✓'); renderReportes(); }
       }));
-      document.getElementById('repXlsx').onclick = ()=>{ const M = datosConciliacion(anio);
-        bajarExcel('Conciliacion-F931-'+anio+'.xlsx', [['Conciliación', ['Período','Origen','301 Aportes S.S.','302 Aportes O.S.','351 Contrib. S.S.','352 Contrib. O.S.','312 L.R.T.','028 S.C.V.O.','FAL','Total estimado','Presentado','Diferencia','Var. F.931','Var. masa','Personas','Masa remunerativa','Por qué'],
-          M.map(x=>{ const T = x.est ? x.est.T : null; return [x.p, x.sis?(x.cerrado?'Sistema · cerrado':'Sistema · abierto'):'Estudio', T?T.aportesSS:'', T?T.aportesOS:'', x.est?x.est.contribSSaPagar:'', T?T.contribOS:'', T?T.art:'', T?T.scv:'', T?(T.fal||0):'', x.est?x.est.total:'', x.real??'', x.est && x.real!=null ? x.est.total-x.real : '', x.var==null?'':(x.var*100).toFixed(2)+'%', x.varMasa==null?'':(x.varMasa*100).toFixed(2)+'%', x.personas, x.masa, x.motivos.join(' · ')]; })]]); };
+      document.getElementById('repXlsx').onclick = ()=>bajarExcel('Conciliacion-F931-'+anio+'.xlsx', hojasConciliacion(anio));
     } else {
       cont.innerHTML = dashEvolucion(anio);
       cont.querySelectorAll('[data-evo]').forEach(el=>el.addEventListener('change', ()=>{ const k = el.dataset.evo; EVO_F[k] = el.type==='checkbox' ? el.checked : el.value; if(k==='reg'||k==='cat') EVO_F.leg = ''; renderReportes(); }));
       cont.querySelectorAll('[data-ipc]').forEach(el=>el.addEventListener('change', ()=>{ const p = el.dataset.ipc, v = el.value.trim();
         PARAMS.ipcMensual = Object.assign({}, PARAMS.ipcMensual||{}); if(v==='') delete PARAMS.ipcMensual[p]; else PARAMS.ipcMensual[p] = Number(v); guardarParametros(); renderReportes(); }));
-      document.getElementById('repXlsx').onclick = ()=>{ const D = datosEvolucion(anio); if(!D) return;
-        const ps = D.meses.map(x=>x.p);
-        bajarExcel('Evolucion-sueldos-'+anio+'.xlsx', [['Básico de categoría por mes', ['Legajo','Nombre','Régimen','Categoría', ...ps], D.serie.map(s=>[String(s.emp.legajo), s.emp.nombre, s.reg, (s.puntos[s.puntos.length-1]||{}).cat||'', ...ps.map(p=>{ const q = s.puntos.find(y=>y.p===p); return q ? q.basico : ''; })])],
-          ['Neto por mes', ['Legajo','Nombre', ...ps], D.serie.map(s=>[String(s.emp.legajo), s.emp.nombre, ...ps.map(p=>{ const q = s.puntos.find(y=>y.p===p); return q ? q.neto : ''; })])],
-          ['IPC', ['Mes','IPC mensual %'], ps.map(p=>[p, ipcMes(p) ?? ''])]]); };
+      document.getElementById('repXlsx').onclick = ()=>bajarExcel('Evolucion-sueldos-'+anio+'.xlsx', hojasEvolucion(anio));
     }
   }catch(e){ console.warn('reportes', e); cont.innerHTML = '<div class="foot-note" style="color:var(--red)">No se pudo armar el reporte: '+esc(e.message||e)+'</div>'; }
 }
@@ -7017,16 +7033,18 @@ function renderVencimientos(){
 
 // ---- Campana de vencimientos: alerta con fechas reales (hoy), lo pagado se marca a mano ----
 function hoyKey(){ const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+let VENC_OFF = 0;   // 0 = mes actual; -1 anterior; +1 siguiente (solo en el panel)
+const mesMas = (k, n) => { let [a,m] = k.split('-').map(Number); m += n; while(m>12){ m-=12; a++; } while(m<1){ m+=12; a--; } return a+'-'+String(m).padStart(2,'0'); };
 const pagoId = (mes, it) => mes+'|'+it.que;
 const estaPagado = (mes, it) => !!((PARAMS.pagos||{})[pagoId(mes, it)]);
-function vencimientosAlerta(){
+function vencimientosAlerta(off){
   const hoy = new Date(); hoy.setHours(0,0,0,0);
-  const mes = hoyKey(), sig = Ganancias.mesSig(mes);
+  const mes = mesMas(hoyKey(), off||0), sig = Ganancias.mesSig(mes);
   const lista = [];
   [mes, sig].forEach(k=>{ const [a,m] = k.split('-').map(Number);
     datosVencimientos(k).forEach(it=>{ const d = new Date(a, m-1, Math.min(it.vence||it.dia, new Date(a, m, 0).getDate()));
       const dias = Math.round((d - hoy)/86400000); lista.push(Object.assign({}, it, {mes:k, fechaD:d, dias, pagado: estaPagado(k, it)})); }); });
-  return {mes, lista: lista.filter(x=>x.mes===mes || x.dias <= 10)};
+  return {mes, lista: lista.filter(x=>x.mes===mes || (!off && x.dias <= 10))};
 }
 function chipVenc(x){
   if(x.pagado) return '<span class="chip ok">pagado</span>';
@@ -7045,30 +7063,32 @@ function actualizarCampana(){
   bell.classList.toggle('urgente', urg); bell.classList.toggle('alerta', !urg && pend.length > 0);
   badge.style.display = pend.length ? 'flex' : 'none'; badge.textContent = pend.length;
   bell.title = pend.length ? pend.length+' pago'+(pend.length===1?'':'s')+' en los próximos 7 días' : 'Vencimientos del mes';
-  if(document.getElementById('vencPop').style.display !== 'none') pintarPopVenc(r);
+  if(document.getElementById('vencPop').style.display !== 'none') pintarPopVenc(VENC_OFF ? null : r);
 }
 function pintarPopVenc(r){
-  r = r || vencimientosAlerta();
+  r = (r && !VENC_OFF) ? r : vencimientosAlerta(VENC_OFF);
   const pop = document.getElementById('vencPop'); const delMes = r.lista.filter(x=>x.mes===r.mes);
   const tot = delMes.reduce((t,x)=>t+x.monto,0), pag = delMes.filter(x=>x.pagado).reduce((t,x)=>t+x.monto,0);
   const orden = r.lista.slice().sort((a,b)=>(a.pagado-b.pagado) || (a.fechaD-b.fechaD));
   const puedeMarcar = puede('parametros');
-  pop.innerHTML = `<h4>Vencimientos de ${esc(labelPeriodo(r.mes))}</h4>
+  pop.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><button class="btn ghost" id="vencAnt" aria-label="Mes anterior" style="padding:2px 10px;">‹</button><h4 style="flex:1;text-align:center;margin:0;">Vencimientos de ${esc(labelPeriodo(r.mes))}</h4><button class="btn ghost" id="vencSig" aria-label="Mes siguiente" style="padding:2px 10px;">›</button></div>
     <div class="venc-tot"><span>Total del mes <b>$${fmt2(tot)}</b></span><span>Pagado <b>$${fmt2(pag)}</b></span><span>Falta <b style="color:var(--orange-dim)">$${fmt2(tot-pag)}</b></span></div>
     ${orden.length ? orden.map(x=>`<div class="venc-it ${x.pagado?'pagado':''}">
       <input type="checkbox" data-pago="${esc(pagoId(x.mes, x))}" ${x.pagado?'checked':''} ${puedeMarcar?'':'disabled'} aria-label="Marcar como pagado: ${esc(x.que)}" title="Marcar como pagado">
       <span class="venc-q">${esc(x.que)}</span><span class="venc-m">$${fmt2(x.monto)}</span>
       <span class="venc-f">${chipVenc(x)} ${esc(x.fecha)}${x.estado==='estimado'?' · estimado':''}</span></div>`).join('') : '<p class="param-nota">No hay pagos calculados para este mes.</p>'}
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;"><button class="btn ghost" id="vencVerMes">Ver el mes completo</button><button class="btn ghost" id="vencCerrar">Cerrar</button></div>`;
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;"><button class="btn ghost" id="vencXlsxPop">⬇ Excel del mes</button><button class="btn ghost" id="vencCerrar">Cerrar</button></div>`;
   pop.querySelectorAll('[data-pago]').forEach(cb=>cb.addEventListener('change', ()=>{
     PARAMS.pagos = Object.assign({}, PARAMS.pagos||{}); if(cb.checked) PARAMS.pagos[cb.dataset.pago] = new Date().toISOString().slice(0,10); else delete PARAMS.pagos[cb.dataset.pago];
     guardarParametros(); actualizarCampana(); }));
-  pop.querySelector('#vencVerMes').onclick = ()=>{ pop.style.display = 'none'; const [a,m] = r.mes.split('-'); document.getElementById('selAnio').value = a; document.getElementById('selMes').value = MESES[parseInt(m)-1]; onPeriodChange(); irA('venc'); };
+  pop.querySelector('#vencXlsxPop').onclick = ()=>{ const it = datosVencimientos(r.mes); bajarExcel('Vencimientos-'+r.mes+'.xlsx', [['Vencimientos', ['Fecha','Qué se paga','Importe','Estado','Pagado','Detalle'], it.map(x=>[x.fecha, x.que, x.monto, x.estado, estaPagado(r.mes, x) ? 'sí' : '', x.nota||''])]]); };
+  pop.querySelector('#vencAnt').onclick = ev=>{ ev.stopPropagation(); VENC_OFF--; pintarPopVenc(); };
+  pop.querySelector('#vencSig').onclick = ev=>{ ev.stopPropagation(); VENC_OFF++; pintarPopVenc(); };
   pop.querySelector('#vencCerrar').onclick = ()=>{ pop.style.display = 'none'; };
 }
 document.getElementById('vencBell').addEventListener('click', ev=>{ ev.stopPropagation(); const pop = document.getElementById('vencPop');
-  if(pop.style.display === 'none'){ pop.style.display = 'block'; pintarPopVenc(); } else pop.style.display = 'none'; });
-document.addEventListener('click', ev=>{ const pop = document.getElementById('vencPop'); if(pop.style.display !== 'none' && !pop.contains(ev.target) && ev.target.id !== 'vencBell') pop.style.display = 'none'; });
+  if(pop.style.display === 'none'){ VENC_OFF = 0; pop.style.display = 'block'; pintarPopVenc(); } else pop.style.display = 'none'; });
+document.addEventListener('click', ev=>{ const pop = document.getElementById('vencPop'); if(pop.style.display !== 'none' && ev.target.isConnected && !pop.contains(ev.target) && !ev.target.closest('#vencBell')) pop.style.display = 'none'; });
 document.addEventListener('keydown', ev=>{ if(ev.key === 'Escape') document.getElementById('vencPop').style.display = 'none'; });
 
 // ===================== Comprobantes de adelantos (efectivo y compras en la empresa) =====================
